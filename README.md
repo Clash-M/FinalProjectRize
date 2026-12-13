@@ -21,7 +21,7 @@ Build and run the Next.js frontend from the repository root:
 
 ```bash
 docker build -t course-calendar-converter ./web
-docker run --rm -p 3000:3000 course-calendar-converter
+docker run --rm -p 3000:8080 course-calendar-converter
 ```
 
 Open [http://localhost:3000](http://localhost:3000). The image uses Next.js standalone output and runs as a non-root user.
