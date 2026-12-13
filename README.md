@@ -26,6 +26,23 @@ docker run --rm -p 3000:3000 course-calendar-converter
 
 Open [http://localhost:3000](http://localhost:3000). The image uses Next.js standalone output and runs as a non-root user.
 
+## Build and deploy the frontend with Google Cloud Build
+The frontend build config builds the Docker image from `web/`, pushes it to Artifact Registry, and deploys it to Cloud Run. First, create the Artifact Registry Docker repository (once) and make sure the active `gcloud` project is correct:
+
+```bash
+gcloud artifacts repositories create course-calendar-converter \
+  --repository-format=docker \
+  --location=us-central1
+```
+
+Submit the frontend source and its Cloud Build configuration:
+
+```bash
+gcloud builds submit ./web --config=./web/cloudbuild-frontend.yaml
+```
+
+By default, the config uses region `us-central1`, repository `course-calendar-converter`, and Cloud Run service name `course-calendar-converter`. The Cloud Build service account needs permission to push to Artifact Registry and deploy Cloud Run services. The deployed frontend allows unauthenticated access.
+
 ## Technology Stack
 - **Frontend**: Next.js, Tailwind CSS
 - **Backend**: Python
