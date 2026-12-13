@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import Link from "next/link";
 
 const acceptedTypes = ".pdf,.png,.jpg,.jpeg,.docx,.html,.htm";
 const acceptedExtensions = new Set([
@@ -66,22 +67,30 @@ export default function Home() {
     <main className="min-h-screen bg-[#f3f3f3] px-4 py-6 text-[#003055] sm:px-8 sm:py-10">
       <div className="mx-auto max-w-6xl">
         <header className="flex items-center justify-between">
-          <a href="#" className="flex items-center gap-3" aria-label="CourseFile home">
+          <Link href="/" className="flex items-center gap-3" aria-label="Course Calendar Converter home">
             <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#003055] text-white shadow-lg shadow-[#B3BDCE]">
               <svg viewBox="0 0 24 24" fill="none" className="h-5 w-5" aria-hidden="true">
                 <path d="M7 3.75h6.5L19 9.2v10.05A1.75 1.75 0 0 1 17.25 21h-10.5A1.75 1.75 0 0 1 5 19.25V5.5a1.75 1.75 0 0 1 2-1.75Z" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" />
                 <path d="M13 4v5h5M8.5 13h7M8.5 16.5h7" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
             </span>
-            <span className="text-lg font-semibold tracking-tight">CourseFile</span>
-          </a>
-          <span className="hidden items-center gap-2 text-sm text-[#4A6889] sm:flex">
-            <svg viewBox="0 0 20 20" fill="none" className="h-4 w-4 text-[#E6B220]" aria-hidden="true">
-              <path d="M10 2.5 4 5v4.3c0 3.8 2.6 6.6 6 8.2 3.4-1.6 6-4.4 6-8.2V5l-6-2.5Z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
-              <path d="m7.5 9.8 1.7 1.7 3.4-3.6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-            Your files stay private
-          </span>
+            <span className="text-sm font-semibold tracking-tight sm:text-lg">Course Calendar Converter</span>
+          </Link>
+          <nav className="flex items-center gap-4">
+            <Link
+              href="/bug-report"
+              className="text-sm font-semibold text-[#003055] underline decoration-[#E6B220] underline-offset-4 hover:text-[#1A496D]"
+            >
+              Report a bug
+            </Link>
+            <span className="hidden items-center gap-2 text-sm text-[#4A6889] sm:flex">
+              <svg viewBox="0 0 20 20" fill="none" className="h-4 w-4 text-[#E6B220]" aria-hidden="true">
+                <path d="M10 2.5 4 5v4.3c0 3.8 2.6 6.6 6 8.2 3.4-1.6 6-4.4 6-8.2V5l-6-2.5Z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+                <path d="m7.5 9.8 1.7 1.7 3.4-3.6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+              Your files stay private
+            </span>
+          </nav>
         </header>
 
         {step === "upload" ? (
@@ -89,7 +98,7 @@ export default function Home() {
         <section className="mx-auto mt-12 max-w-3xl text-center sm:mt-20">
           <span className="inline-flex items-center gap-2 rounded-full border border-[#EFCC7D] bg-white px-3.5 py-1.5 text-xs font-medium text-[#003055] shadow-sm">
             <span className="h-1.5 w-1.5 rounded-full bg-[#E6B220]" />
-            COURSE FILE CONVERTER
+            Course Calendar Converter
           </span>
           <h1 className="mt-6 text-3xl leading-tight font-semibold tracking-tight text-[#003055] sm:text-4xl md:text-5xl">
             Your course files,
@@ -97,7 +106,8 @@ export default function Home() {
           </h1>
           <p className="mx-auto mt-4 max-w-xl text-base leading-7 text-[#4A6889] sm:text-lg">
             Bring your class materials together. Upload a file to get started
-            turning course information into a clean, organized CSV.
+            turning course information into a clean, organized CSV you can
+            upload to Google Calendar to add your event dates.
           </p>
         </section>
 

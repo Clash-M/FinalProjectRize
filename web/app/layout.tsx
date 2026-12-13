@@ -13,8 +13,9 @@ const oswald = Oswald({
 });
 
 export const metadata: Metadata = {
-  title: "CourseFile",
-  description: "Convert course files into organized CSV files",
+  title: "Course Calendar Converter",
+  description:
+    "Convert course files into organized CSV files you can upload to Google Calendar to add event dates.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
