@@ -29,6 +29,7 @@ export default function Home() {
   const [files, setFiles] = useState<File[]>([]);
   const [isDragging, setIsDragging] = useState(false);
   const [error, setError] = useState("");
+  const [step, setStep] = useState<"upload" | "review">("upload");
 
   function addFiles(incoming: FileList | File[]) {
     const selected = Array.from(incoming);
@@ -83,6 +84,8 @@ export default function Home() {
           </span>
         </header>
 
+        {step === "upload" ? (
+          <>
         <section className="mx-auto mt-12 max-w-3xl text-center sm:mt-20">
           <span className="inline-flex items-center gap-2 rounded-full border border-[#EFCC7D] bg-white px-3.5 py-1.5 text-xs font-medium text-[#003055] shadow-sm">
             <span className="h-1.5 w-1.5 rounded-full bg-[#E6B220]" />
@@ -209,6 +212,17 @@ export default function Home() {
             </div>
           )}
 
+          <div className="mt-6 flex justify-end">
+            <button
+              type="button"
+              onClick={() => setStep("review")}
+              disabled={files.length === 0}
+              className="rounded-lg bg-[#003055] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#1A496D] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#EFCC7D] disabled:cursor-not-allowed disabled:bg-[#B3BDCE]"
+            >
+              Next
+            </button>
+          </div>
+
           <div className="mt-5 flex flex-col gap-2 border-t border-[#E1E8EC] pt-4 text-xs leading-5 text-[#7A8FAA] sm:flex-row sm:items-center sm:justify-between">
             <span>Multiple files welcome</span>
             <span className="flex items-center gap-1.5">
@@ -223,6 +237,87 @@ export default function Home() {
         <p className="mx-auto mt-8 max-w-xl text-center text-sm text-[#7A8FAA]">
           Simple, tidy, and ready when you are.
         </p>
+          </>
+        ) : (
+          <>
+            <section className="mx-auto mt-12 max-w-3xl text-center sm:mt-20">
+              <span className="inline-flex items-center gap-2 rounded-full border border-[#EFCC7D] bg-white px-3.5 py-1.5 text-xs font-medium text-[#003055] shadow-sm">
+                <span className="h-1.5 w-1.5 rounded-full bg-[#E6B220]" />
+                STEP 2 OF 2
+              </span>
+              <h1 className="mt-6 text-3xl leading-tight font-semibold tracking-tight text-[#003055] sm:text-4xl md:text-5xl">
+                Review your files
+              </h1>
+              <p className="mx-auto mt-4 max-w-xl text-base leading-7 text-[#4A6889] sm:text-lg">
+                Check the files you selected. You can go back to make changes
+                before continuing.
+              </p>
+            </section>
+
+            <section className="mx-auto mt-8 max-w-3xl rounded-2xl border border-[#B3BDCE]/80 bg-white p-5 shadow-[0_20px_60px_-35px_rgba(0,48,85,0.28)] sm:mt-12 sm:p-7">
+              <div className="flex items-center justify-between">
+                <h2 className="text-xl font-semibold text-[#003055]">
+                  Selected files
+                </h2>
+                <span className="text-sm text-[#4A6889]">
+                  {files.length} {files.length === 1 ? "file" : "files"}
+                </span>
+              </div>
+              <ul className="mt-4 space-y-2">
+                {files.map((file) => (
+                  <li
+                    key={`${file.name}-${file.size}-${file.lastModified}`}
+                    className="flex items-center justify-between gap-4 rounded-xl border border-[#B3BDCE] px-4 py-3"
+                  >
+                    <span className="min-w-0 truncate text-sm font-medium text-[#003055]">
+                      {file.name}
+                    </span>
+                    <span className="shrink-0 text-xs text-[#7A8FAA]">
+                      {formatSize(file.size)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+
+              <div className="mt-6 rounded-xl border border-dashed border-[#B3BDCE] bg-[#F3F3F3]/70 px-5 py-8 text-center">
+                <h3 className="text-lg font-semibold text-[#003055]">
+                  CSV preview
+                </h3>
+                <p className="mt-2 text-sm leading-6 text-[#4A6889]">
+                  The converted course data will appear here for review before
+                  you download the CSV.
+                </p>
+                <p className="mt-2 text-xs text-[#7A8FAA]">
+                  File conversion and CSV generation are not connected yet.
+                </p>
+              </div>
+
+              <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
+                <button
+                  type="button"
+                  onClick={() => setStep("upload")}
+                  className="rounded-lg border border-[#B3BDCE] px-5 py-3 text-sm font-semibold text-[#003055] transition hover:bg-[#F3F3F3] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#EFCC7D]"
+                >
+                  Back to files
+                </button>
+                <button
+                  type="button"
+                  disabled
+                  aria-describedby="csv-generation-status"
+                  className="cursor-not-allowed rounded-lg bg-[#B3BDCE] px-5 py-3 text-sm font-semibold text-white"
+                >
+                  Generate CSV
+                </button>
+              </div>
+              <p
+                id="csv-generation-status"
+                className="mt-3 text-right text-xs text-[#7A8FAA]"
+              >
+                CSV generation will be available when conversion is connected.
+              </p>
+            </section>
+          </>
+        )}
       </div>
     </main>
   );
