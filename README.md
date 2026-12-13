@@ -38,7 +38,7 @@ gcloud artifacts repositories create course-calendar-converter \
 Submit the frontend source and its Cloud Build configuration:
 
 ```bash
-gcloud builds submit ./web --config=./web/cloudbuild-frontend.yaml
+gcloud builds submit . --config=./cloudbuild-frontend.yaml
 ```
 
 By default, the config uses region `us-central1`, repository `course-calendar-converter`, and Cloud Run service name `course-calendar-converter`. The Cloud Build service account needs permission to push to Artifact Registry and deploy Cloud Run services. The deployed frontend allows unauthenticated access.

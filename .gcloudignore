@@ -1,0 +1,4 @@
+.gcloudignore
+.git
+web/.next
+web/node_modules
