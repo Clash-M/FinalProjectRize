@@ -6,7 +6,7 @@ CCCN is intended to turn course materials into a CSV file that can be imported i
 ## Current web app
 - Course Calendar Converter interface with Concordia St. Paul-inspired navy and gold colors, Merriweather Sans body text, and Oswald headings.
 - Upload interface for PDF, PNG, JPG, JPEG, DOCX, and HTML files, including drag-and-drop, multiple selection, duplicate filtering, and unsupported-file feedback.
-- A review step that lists selected files before conversion. The CSV preview is a placeholder, and Generate CSV is disabled until conversion is implemented.
+- A review step that lists selected files before conversion. The CSV preview is a placeholder, and Generate CSV is disabled until conversion is implemented. Which will be added next sprint.
 - Bug report form at `/bug-report` for a summary, optional email, and issue details. Submitting opens a prefilled email to `williamt38@csp.edu`; the user must send it from their email app. This will be changed to send to my email automatically from my website
 - The page describes the intended Google Calendar workflow: upload the generated CSV to add event dates.
 
@@ -16,6 +16,15 @@ CCCN is intended to turn course materials into a CSV file that can be imported i
 3. Set up environment variables: `cp .env.example .env`
 4. Start the app: `npm run dev`
 
+## Run the frontend with Docker
+Build and run the Next.js frontend from the repository root:
+
+```bash
+docker build -t course-calendar-converter ./web
+docker run --rm -p 3000:3000 course-calendar-converter
+```
+
+Open [http://localhost:3000](http://localhost:3000). The image uses Next.js standalone output and runs as a non-root user.
 
 ## Technology Stack
 - **Frontend**: Next.js, Tailwind CSS
