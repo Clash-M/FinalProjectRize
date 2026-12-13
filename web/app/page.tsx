@@ -62,11 +62,11 @@ export default function Home() {
   }
 
   return (
-    <main className="min-h-screen bg-[#f7f8fc] px-4 py-6 text-slate-900 sm:px-8 sm:py-10">
+    <main className="min-h-screen bg-[#f3f3f3] px-4 py-6 text-[#003055] sm:px-8 sm:py-10">
       <div className="mx-auto max-w-6xl">
         <header className="flex items-center justify-between">
           <a href="#" className="flex items-center gap-3" aria-label="CourseFile home">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-sky-600 text-white shadow-lg shadow-sky-200">
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#003055] text-white shadow-lg shadow-[#B3BDCE]">
               <svg viewBox="0 0 24 24" fill="none" className="h-5 w-5" aria-hidden="true">
                 <path d="M7 3.75h6.5L19 9.2v10.05A1.75 1.75 0 0 1 17.25 21h-10.5A1.75 1.75 0 0 1 5 19.25V5.5a1.75 1.75 0 0 1 2-1.75Z" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" />
                 <path d="M13 4v5h5M8.5 13h7M8.5 16.5h7" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
@@ -74,8 +74,8 @@ export default function Home() {
             </span>
             <span className="text-lg font-semibold tracking-tight">CourseFile</span>
           </a>
-          <span className="hidden items-center gap-2 text-sm text-slate-500 sm:flex">
-            <svg viewBox="0 0 20 20" fill="none" className="h-4 w-4 text-emerald-600" aria-hidden="true">
+          <span className="hidden items-center gap-2 text-sm text-[#4A6889] sm:flex">
+            <svg viewBox="0 0 20 20" fill="none" className="h-4 w-4 text-[#E6B220]" aria-hidden="true">
               <path d="M10 2.5 4 5v4.3c0 3.8 2.6 6.6 6 8.2 3.4-1.6 6-4.4 6-8.2V5l-6-2.5Z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
               <path d="m7.5 9.8 1.7 1.7 3.4-3.6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
@@ -84,21 +84,21 @@ export default function Home() {
         </header>
 
         <section className="mx-auto mt-12 max-w-3xl text-center sm:mt-20">
-          <span className="inline-flex items-center gap-2 rounded-full border border-sky-100 bg-white px-3.5 py-1.5 text-xs font-medium text-sky-700 shadow-sm">
-            <span className="h-1.5 w-1.5 rounded-full bg-sky-500" />
+          <span className="inline-flex items-center gap-2 rounded-full border border-[#EFCC7D] bg-white px-3.5 py-1.5 text-xs font-medium text-[#003055] shadow-sm">
+            <span className="h-1.5 w-1.5 rounded-full bg-[#E6B220]" />
             COURSE FILE CONVERTER
           </span>
-          <h1 className="mt-6 text-3xl leading-tight font-semibold tracking-tight text-slate-950 sm:text-4xl md:text-5xl">
+          <h1 className="mt-6 text-3xl leading-tight font-semibold tracking-tight text-[#003055] sm:text-4xl md:text-5xl">
             Your course files,
             <br className="hidden sm:block" /> ready for what&apos;s next.
           </h1>
-          <p className="mx-auto mt-4 max-w-xl text-base leading-7 text-slate-500 sm:text-lg">
+          <p className="mx-auto mt-4 max-w-xl text-base leading-7 text-[#4A6889] sm:text-lg">
             Bring your class materials together. Upload a file to get started
             turning course information into a clean, organized CSV.
           </p>
         </section>
 
-        <section className="mx-auto mt-8 max-w-3xl rounded-2xl border border-slate-200/80 bg-white p-3 shadow-[0_20px_60px_-35px_rgba(15,23,42,0.28)] sm:mt-12 sm:p-7">
+        <section className="mx-auto mt-8 max-w-3xl rounded-2xl border border-[#B3BDCE]/80 bg-white p-3 shadow-[0_20px_60px_-35px_rgba(0,48,85,0.28)] sm:mt-12 sm:p-7">
           <button
             type="button"
             onClick={() => inputRef.current?.click()}
@@ -120,27 +120,27 @@ export default function Home() {
               setIsDragging(false);
               addFiles(event.dataTransfer.files);
             }}
-            className={`flex min-h-64 w-full cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed px-4 py-8 text-center transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-sky-200 sm:px-5 sm:py-9 ${
+            className={`flex min-h-64 w-full cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed px-4 py-8 text-center transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#EFCC7D] sm:px-5 sm:py-9 ${
               isDragging
-                ? "border-sky-500 bg-sky-50"
-                : "border-slate-200 bg-slate-50/70 hover:border-sky-300 hover:bg-sky-50/40"
+                ? "border-[#E6B220] bg-[#F9EBCE]"
+                : "border-[#B3BDCE] bg-[#F3F3F3]/70 hover:border-[#E6B220] hover:bg-[#F9EBCE]/60"
             }`}
           >
-            <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-sky-100 text-sky-700">
+            <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#EABE51] text-[#003055]">
               <svg viewBox="0 0 24 24" fill="none" className="h-7 w-7" aria-hidden="true">
                 <path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M5 14.5v3A2.5 2.5 0 0 0 7.5 20h9a2.5 2.5 0 0 0 2.5-2.5v-3" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
             </span>
-            <span className="mt-5 text-lg font-semibold text-slate-900">
+            <span className="mt-5 text-lg font-semibold text-[#003055]">
               Drop your files here
             </span>
-            <span className="mt-1.5 text-sm text-slate-500">
+            <span className="mt-1.5 text-sm text-[#4A6889]">
               or{" "}
-              <span className="cursor-pointer font-semibold text-sky-700 underline decoration-sky-200 underline-offset-4">
+              <span className="cursor-pointer font-semibold text-[#003055] underline decoration-[#E6B220] underline-offset-4">
                 browse your computer
               </span>
             </span>
-            <span className="mt-4 text-xs text-slate-400">
+            <span className="mt-4 text-xs text-[#7A8FAA]">
               PDF, PNG, DOCX, or HTML
             </span>
           </button>
@@ -158,7 +158,7 @@ export default function Home() {
           />
 
           {error && (
-            <p role="alert" className="mt-4 rounded-lg bg-sky-50 px-4 py-3 text-sm text-sky-800">
+            <p role="alert" className="mt-4 rounded-lg bg-[#F9EBCE] px-4 py-3 text-sm text-[#003055]">
               {error}
             </p>
           )}
@@ -166,10 +166,10 @@ export default function Home() {
           {files.length > 0 && (
             <div className="mt-6">
               <div className="mb-3 flex items-center justify-between">
-                <h2 className="text-sm font-semibold text-slate-800">
+                <h2 className="text-sm font-semibold text-[#003055]">
                   Selected files
                 </h2>
-                <span className="text-xs text-slate-400">
+                <span className="text-xs text-[#7A8FAA]">
                   {files.length} {files.length === 1 ? "file" : "files"}
                 </span>
               </div>
@@ -177,19 +177,19 @@ export default function Home() {
                 {files.map((file, index) => (
                   <li
                     key={`${file.name}-${file.size}-${file.lastModified}`}
-                    className="flex items-center gap-3 rounded-xl border border-slate-200 px-3.5 py-3"
+                    className="flex items-center gap-3 rounded-xl border border-[#B3BDCE] px-3.5 py-3"
                   >
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-sky-50 text-sky-700">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#F9EBCE] text-[#003055]">
                       <svg viewBox="0 0 24 24" fill="none" className="h-5 w-5" aria-hidden="true">
                         <path d="M7 3.75h6.5L19 9.2v10.05A1.75 1.75 0 0 1 17.25 21h-10.5A1.75 1.75 0 0 1 5 19.25V5.5a1.75 1.75 0 0 1 2-1.75Z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
                         <path d="M13 4v5h5M8.5 14h7M8.5 17h4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
                       </svg>
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-medium text-slate-800">
+                      <span className="block truncate text-sm font-medium text-[#003055]">
                         {file.name}
                       </span>
-                      <span className="mt-0.5 block text-xs text-slate-400">
+                      <span className="mt-0.5 block text-xs text-[#7A8FAA]">
                         {formatSize(file.size)}
                       </span>
                     </span>
@@ -197,7 +197,7 @@ export default function Home() {
                       type="button"
                       onClick={() => removeFile(index)}
                       aria-label={`Remove ${file.name}`}
-                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#7A8FAA] transition hover:bg-[#E1E8EC] hover:text-[#003055]"
                     >
                       <svg viewBox="0 0 20 20" fill="none" className="h-4 w-4" aria-hidden="true">
                         <path d="m5 5 10 10M15 5 5 15" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
@@ -209,7 +209,7 @@ export default function Home() {
             </div>
           )}
 
-          <div className="mt-5 flex flex-col gap-2 border-t border-slate-100 pt-4 text-xs leading-5 text-slate-400 sm:flex-row sm:items-center sm:justify-between">
+          <div className="mt-5 flex flex-col gap-2 border-t border-[#E1E8EC] pt-4 text-xs leading-5 text-[#7A8FAA] sm:flex-row sm:items-center sm:justify-between">
             <span>Multiple files welcome</span>
             <span className="flex items-center gap-1.5">
               <svg viewBox="0 0 16 16" fill="none" className="h-3.5 w-3.5" aria-hidden="true">
@@ -220,7 +220,7 @@ export default function Home() {
           </div>
         </section>
 
-        <p className="mx-auto mt-8 max-w-xl text-center text-sm text-slate-400">
+        <p className="mx-auto mt-8 max-w-xl text-center text-sm text-[#7A8FAA]">
           Simple, tidy, and ready when you are.
         </p>
       </div>
