@@ -27,7 +27,7 @@ docker run --rm -p 3000:8080 course-calendar-converter
 Open [http://localhost:3000](http://localhost:3000). The image uses Next.js standalone output and runs as a non-root user.
 
 ## Build and deploy the frontend with Google Cloud Build
-The frontend build config builds the Docker image from `web/`, pushes it to Artifact Registry, and deploys it to Cloud Run. First, create the Artifact Registry Docker repository (once) and make sure the active `gcloud` project is correct:
+The frontend build config builds the Docker image from `web/`, pushes it to Artifact Registry, and deploys it to Cloud Run. The Artifact Registry repository name (`course-calendar-converter`) is separate from the GitHub source repository name (`FinalProjectRize`). First, create the Artifact Registry Docker repository (once) and make sure the active `gcloud` project is correct:
 
 ```bash
 gcloud artifacts repositories create course-calendar-converter \
