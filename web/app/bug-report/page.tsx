@@ -8,6 +8,7 @@ const reportEmail = "williamt38@csp.edu";
 function openEmailDraft(event: FormEvent<HTMLFormElement>) {
   event.preventDefault();
 
+  // This frontend has no report API, so prepare a draft for the user's email app.
   const formData = new FormData(event.currentTarget);
   const summary = String(formData.get("summary") ?? "");
   const body = [

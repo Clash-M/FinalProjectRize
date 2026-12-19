@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import Link from "next/link";
 
 const acceptedTypes = ".pdf,.png,.jpg,.jpeg,.docx,.html,.htm";
+// Keep this extension allowlist aligned with the file input's accepted types.
 const acceptedExtensions = new Set([
   "pdf",
   "png",
@@ -30,6 +31,7 @@ export default function Home() {
   const [files, setFiles] = useState<File[]>([]);
   const [isDragging, setIsDragging] = useState(false);
   const [error, setError] = useState("");
+  // The review screen is a preview only; conversion is not implemented yet.
   const [step, setStep] = useState<"upload" | "review">("upload");
 
   function addFiles(incoming: FileList | File[]) {
@@ -39,6 +41,7 @@ export default function Home() {
     );
     const unsupportedCount = selected.length - supported.length;
 
+    // Ignore duplicate selections while preserving files already in the list.
     setFiles((current) => {
       const additions = supported.filter(
         (file) =>
@@ -165,6 +168,7 @@ export default function Home() {
             className="sr-only"
             onChange={(event) => {
               if (event.currentTarget.files) addFiles(event.currentTarget.files);
+              // Let users select the same file again after removing it.
               event.currentTarget.value = "";
             }}
             aria-label="Choose course files"
@@ -293,6 +297,7 @@ export default function Home() {
                 <h3 className="text-lg font-semibold text-[#003055]">
                   CSV preview
                 </h3>
+                {/* Conversion is not connected yet, so show the intended preview area. */}
                 <p className="mt-2 text-sm leading-6 text-[#4A6889]">
                   The converted course data will appear here for review before
                   you download the CSV.
