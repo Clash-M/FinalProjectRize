@@ -1,4 +1,8 @@
 .gcloudignore
+#!include:.gitignore
 .git
+.env
+.env.*
 web/.next
 web/node_modules
+**/__pycache__

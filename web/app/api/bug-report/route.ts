@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getClientIp } from "@/lib/client-ip";
 import { consumeRateLimit } from "@/lib/rate-limit";
 
 const reportRecipient = "williamt38@csp.edu";
@@ -11,13 +12,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 export async function POST(request: Request) {
-  const forwardedFor = request.headers.get("x-forwarded-for");
-  const clientIp =
-    forwardedFor?.split(",")[0]?.trim() ||
-    request.headers.get("x-real-ip")?.trim() ||
-    "unknown";
   const rateLimit = consumeRateLimit(
-    `bug-report:${clientIp}`,
+    `bug-report:${getClientIp(request)}`,
     reportRateLimit.limit,
     reportRateLimit.windowMs,
   );

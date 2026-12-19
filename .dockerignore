@@ -1,0 +1,8 @@
+.env
+.env.*
+.git
+.gcloudignore
+web/.next
+web/node_modules
+**/__pycache__
+**/.pytest_cache

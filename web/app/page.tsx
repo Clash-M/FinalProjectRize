@@ -5,8 +5,8 @@ import Link from "next/link";
 
 const acceptedTypes = ".pdf,.png,.jpg,.jpeg,.docx,.html,.htm";
 const maxFileSizeBytes = 10 * 1024 * 1024;
-const maxTotalSizeBytes = 25 * 1024 * 1024;
-const maxFileCount = 10;
+const maxTotalSizeBytes = 14 * 1024 * 1024;
+const maxFileCount = 5;
 const allowedMimeTypes: Record<string, string[]> = {
   pdf: ["application/pdf"],
   png: ["image/png"],
@@ -18,6 +18,85 @@ const allowedMimeTypes: Record<string, string[]> = {
   html: ["text/html", "application/xhtml+xml"],
   htm: ["text/html", "application/xhtml+xml"],
 };
+
+type EditableCalendarEvent = {
+  id: string;
+  title: string;
+  start_date: string;
+  end_date: string;
+  start_time: string;
+  end_time: string;
+  description: string;
+  location: string;
+};
+
+type EventField = Exclude<keyof EditableCalendarEvent, "id">;
+
+function toApiEvent(event: EditableCalendarEvent) {
+  return {
+    title: event.title,
+    start_date: event.start_date,
+    end_date: event.end_date,
+    start_time: event.start_time,
+    end_time: event.end_time,
+    description: event.description,
+    location: event.location,
+  };
+}
+
+const eventFields: EventField[] = [
+  "title",
+  "start_date",
+  "end_date",
+  "start_time",
+  "end_time",
+  "description",
+  "location",
+];
+
+function isIsoDate(value: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const parsed = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+}
+
+function validateEvents(events: EditableCalendarEvent[]) {
+  if (events.length === 0) return "Add at least one event before exporting.";
+  if (events.length > 200) return "A maximum of 200 events can be exported.";
+
+  for (const [index, event] of events.entries()) {
+    const eventLabel = event.title.trim() || `Event ${index + 1}`;
+    if (!event.title.trim()) return `${eventLabel} needs a title.`;
+    if (!isIsoDate(event.start_date)) {
+      return `${eventLabel} needs a valid start date.`;
+    }
+    if (event.end_date && !isIsoDate(event.end_date)) {
+      return `${eventLabel} needs a valid end date.`;
+    }
+    if (event.end_date && event.end_date < event.start_date) {
+      return `${eventLabel}'s end date cannot be before its start date.`;
+    }
+    if (Boolean(event.start_time) !== Boolean(event.end_time)) {
+      return `${eventLabel} needs both a start and end time, or neither.`;
+    }
+    if (
+      event.start_time &&
+      (!/^\d{2}:\d{2}$/.test(event.start_time) ||
+        !/^\d{2}:\d{2}$/.test(event.end_time))
+    ) {
+      return `${eventLabel} needs valid start and end times.`;
+    }
+    if (
+      event.start_time &&
+      event.start_date === (event.end_date || event.start_date) &&
+      event.end_time <= event.start_time
+    ) {
+      return `${eventLabel}'s end time must be after its start time.`;
+    }
+  }
+
+  return "";
+}
 
 function formatSize(bytes: number) {
   if (bytes < 1024 * 1024) {
@@ -47,8 +126,14 @@ export default function Home() {
   const [files, setFiles] = useState<File[]>([]);
   const [isDragging, setIsDragging] = useState(false);
   const [error, setError] = useState("");
-  // The review screen is a preview only; conversion is not implemented yet.
-  const [step, setStep] = useState<"upload" | "review">("upload");
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [generationStatus, setGenerationStatus] = useState<{
+    type: "success" | "error";
+    message: string;
+  } | null>(null);
+  const [extractedEvents, setExtractedEvents] = useState<EditableCalendarEvent[]>([]);
+  const [isExporting, setIsExporting] = useState(false);
+  const [step, setStep] = useState<"upload" | "review" | "events">("upload");
 
   function addFiles(incoming: FileList | File[]) {
     const selected = Array.from(incoming);
@@ -112,6 +197,149 @@ export default function Home() {
     setFiles((current) => current.filter((_, fileIndex) => fileIndex !== index));
   }
 
+  async function extractEvents() {
+    setIsGenerating(true);
+    setGenerationStatus(null);
+
+    const formData = new FormData();
+    files.forEach((file) => formData.append("files", file, file.name));
+
+    try {
+      const response = await fetch("/api/convert", {
+        method: "POST",
+        body: formData,
+      });
+
+      if (!response.ok) {
+        const payload: unknown = await response.json();
+        const message =
+          typeof payload === "object" &&
+          payload !== null &&
+          "error" in payload &&
+          typeof payload.error === "string"
+            ? payload.error
+            : "Conversion failed. Please try again.";
+        setGenerationStatus({ type: "error", message });
+        return;
+      }
+
+      const payload: unknown = await response.json();
+      if (
+        typeof payload !== "object" ||
+        payload === null ||
+        !("events" in payload) ||
+        !Array.isArray(payload.events) ||
+        !payload.events.every(
+          (event) =>
+            typeof event === "object" &&
+            event !== null &&
+            eventFields.every(
+              (field) =>
+                field in event && typeof event[field] === "string",
+            ),
+        )
+      ) {
+        setGenerationStatus({
+          type: "error",
+          message: "The extracted event data was not in the expected format.",
+        });
+        return;
+      }
+
+      setExtractedEvents(
+        payload.events.map((event, index) => ({
+          id: `${Date.now()}-${index}`,
+          ...event,
+        })),
+      );
+      setStep("events");
+    } catch {
+      setGenerationStatus({
+        type: "error",
+        message: "Event extraction failed. Please try again.",
+      });
+    } finally {
+      setIsGenerating(false);
+    }
+  }
+
+  function updateEvent(id: string, field: EventField, value: string) {
+    setExtractedEvents((current) =>
+      current.map((event) =>
+        event.id === id ? { ...event, [field]: value } : event,
+      ),
+    );
+    setGenerationStatus(null);
+  }
+
+  function addEvent() {
+    if (extractedEvents.length >= 200) return;
+    setExtractedEvents((current) => [
+      ...current,
+      {
+        id: crypto.randomUUID(),
+        title: "",
+        start_date: "",
+        end_date: "",
+        start_time: "",
+        end_time: "",
+        description: "",
+        location: "",
+      },
+    ]);
+  }
+
+  async function exportCsv() {
+    const validationError = validateEvents(extractedEvents);
+    if (validationError) {
+      setGenerationStatus({ type: "error", message: validationError });
+      return;
+    }
+
+    setIsExporting(true);
+    setGenerationStatus(null);
+    const events = extractedEvents.map(toApiEvent);
+
+    try {
+      const response = await fetch("/api/export", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ events }),
+      });
+
+      if (!response.ok) {
+        const payload: unknown = await response.json();
+        const message =
+          typeof payload === "object" &&
+          payload !== null &&
+          "error" in payload &&
+          typeof payload.error === "string"
+            ? payload.error
+            : "CSV export failed. Please check the edited events.";
+        setGenerationStatus({ type: "error", message });
+        return;
+      }
+
+      const csvUrl = URL.createObjectURL(await response.blob());
+      const download = document.createElement("a");
+      download.href = csvUrl;
+      download.download = "course-calendar-events.csv";
+      download.click();
+      window.setTimeout(() => URL.revokeObjectURL(csvUrl), 1000);
+      setGenerationStatus({
+        type: "success",
+        message: "Your edited Google Calendar CSV has been downloaded.",
+      });
+    } catch {
+      setGenerationStatus({
+        type: "error",
+        message: "CSV export failed. Please try again.",
+      });
+    } finally {
+      setIsExporting(false);
+    }
+  }
+
   return (
     <main className="min-h-screen bg-[#f3f3f3] px-4 py-6 text-[#003055] sm:px-8 sm:py-10">
       <div className="mx-auto max-w-6xl">
@@ -137,7 +365,7 @@ export default function Home() {
                 <path d="M10 2.5 4 5v4.3c0 3.8 2.6 6.6 6 8.2 3.4-1.6 6-4.4 6-8.2V5l-6-2.5Z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
                 <path d="m7.5 9.8 1.7 1.7 3.4-3.6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
-              Your files stay private
+              Gemini-powered extraction
             </span>
           </nav>
         </header>
@@ -203,7 +431,7 @@ export default function Home() {
               </span>
             </span>
             <span className="mt-4 text-xs text-[#7A8FAA]">
-              PDF, PNG, JPG, DOCX, or HTML · 10 MB each, 25 MB total, up to 10 files
+              PDF, PNG, JPG, DOCX, or HTML · 10 MB each, 14 MB total, up to 5 files
             </span>
           </button>
           <input
@@ -284,12 +512,12 @@ export default function Home() {
           </div>
 
           <div className="mt-5 flex flex-col gap-2 border-t border-[#E1E8EC] pt-4 text-xs leading-5 text-[#7A8FAA] sm:flex-row sm:items-center sm:justify-between">
-            <span>Multiple files welcome</span>
+            <span>Files are sent to Gemini for date extraction.</span>
             <span className="flex items-center gap-1.5">
               <svg viewBox="0 0 16 16" fill="none" className="h-3.5 w-3.5" aria-hidden="true">
                 <path d="M4.5 7V5.5a3.5 3.5 0 0 1 7 0V7M3.5 7h9v7h-9V7Z" stroke="currentColor" strokeWidth="1.2" strokeLinejoin="round" />
               </svg>
-              Files are only used to prepare your conversion
+              Avoid uploading documents with sensitive personal data
             </span>
           </div>
         </section>
@@ -298,12 +526,12 @@ export default function Home() {
           Simple, tidy, and ready when you are.
         </p>
           </>
-        ) : (
+        ) : step === "review" ? (
           <>
             <section className="mx-auto mt-12 max-w-3xl text-center sm:mt-20">
               <span className="inline-flex items-center gap-2 rounded-full border border-[#EFCC7D] bg-white px-3.5 py-1.5 text-xs font-medium text-[#003055] shadow-sm">
                 <span className="h-1.5 w-1.5 rounded-full bg-[#E6B220]" />
-                STEP 2 OF 2
+                STEP 2 OF 3
               </span>
               <h1 className="mt-6 text-3xl leading-tight font-semibold tracking-tight text-[#003055] sm:text-4xl md:text-5xl">
                 Review your files
@@ -341,17 +569,28 @@ export default function Home() {
 
               <div className="mt-6 rounded-xl border border-dashed border-[#B3BDCE] bg-[#F3F3F3]/70 px-5 py-8 text-center">
                 <h3 className="text-lg font-semibold text-[#003055]">
-                  CSV preview
+                  Google Calendar CSV
                 </h3>
-                {/* Conversion is not connected yet, so show the intended preview area. */}
                 <p className="mt-2 text-sm leading-6 text-[#4A6889]">
-                  The converted course data will appear here for review before
-                  you download the CSV.
-                </p>
-                <p className="mt-2 text-xs text-[#7A8FAA]">
-                  File conversion and CSV generation are not connected yet.
+                  Gemini extracts dated course items. Events without an
+                  explicitly stated time are exported as all-day events.
                 </p>
               </div>
+
+              {generationStatus && (
+                <p
+                  className={`mt-4 text-sm ${
+                    generationStatus.type === "success"
+                      ? "text-green-700"
+                      : "text-red-700"
+                  }`}
+                  role={
+                    generationStatus.type === "error" ? "alert" : "status"
+                  }
+                >
+                  {generationStatus.message}
+                </p>
+              )}
 
               <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
                 <button
@@ -363,19 +602,235 @@ export default function Home() {
                 </button>
                 <button
                   type="button"
-                  disabled
-                  aria-describedby="csv-generation-status"
-                  className="cursor-not-allowed rounded-lg bg-[#B3BDCE] px-5 py-3 text-sm font-semibold text-white"
+                  onClick={extractEvents}
+                  disabled={isGenerating || files.length === 0}
+                  className="rounded-lg bg-[#003055] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#1A496D] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#EFCC7D] disabled:cursor-not-allowed disabled:bg-[#B3BDCE]"
                 >
-                  Generate CSV
+                  {isGenerating ? "Reading course files..." : "Extract events"}
                 </button>
               </div>
-              <p
-                id="csv-generation-status"
-                className="mt-3 text-right text-xs text-[#7A8FAA]"
-              >
-                CSV generation will be available when conversion is connected.
+            </section>
+          </>
+        ) : (
+          <>
+            <section className="mx-auto mt-12 max-w-3xl text-center sm:mt-20">
+              <span className="inline-flex items-center gap-2 rounded-full border border-[#EFCC7D] bg-white px-3.5 py-1.5 text-xs font-medium text-[#003055] shadow-sm">
+                <span className="h-1.5 w-1.5 rounded-full bg-[#E6B220]" />
+                STEP 3 OF 3
+              </span>
+              <h1 className="mt-6 text-3xl leading-tight font-semibold tracking-tight text-[#003055] sm:text-4xl md:text-5xl">
+                Review extracted events
+              </h1>
+              <p className="mx-auto mt-4 max-w-xl text-base leading-7 text-[#4A6889] sm:text-lg">
+                Gemini found {extractedEvents.length}{" "}
+                {extractedEvents.length === 1 ? "event" : "events"}. Review
+                every detail and edit anything that looks off before exporting.
               </p>
+            </section>
+
+            <section className="mx-auto mt-8 max-w-5xl rounded-2xl border border-[#B3BDCE]/80 bg-white p-4 shadow-[0_20px_60px_-35px_rgba(0,48,85,0.28)] sm:mt-12 sm:p-7">
+              <div className="flex flex-col gap-3 border-b border-[#E1E8EC] pb-5 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <h2 className="text-xl font-semibold text-[#003055]">
+                    Gemini&apos;s event list
+                  </h2>
+                  <p className="mt-1 text-sm leading-6 text-[#4A6889]">
+                    Check dates and times against your course materials. Leave
+                    both time fields blank for an all-day event.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={addEvent}
+                  disabled={extractedEvents.length >= 200}
+                  className="shrink-0 rounded-lg border border-[#B3BDCE] px-4 py-2.5 text-sm font-semibold text-[#003055] transition hover:bg-[#F3F3F3] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#EFCC7D] disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  Add event
+                </button>
+              </div>
+
+              <div className="mt-5 space-y-4">
+                {extractedEvents.map((event, index) => (
+                  <article
+                    key={event.id}
+                    className="rounded-xl border border-[#B3BDCE] bg-[#F3F3F3]/50 p-4 sm:p-5"
+                  >
+                    <div className="mb-4 flex items-center justify-between gap-3">
+                      <h3 className="truncate text-base font-semibold text-[#003055]">
+                        {event.title || `Event ${index + 1}`}
+                      </h3>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setExtractedEvents((current) =>
+                            current.filter((item) => item.id !== event.id),
+                          );
+                          setGenerationStatus(null);
+                        }}
+                        className="shrink-0 rounded-md px-2 py-1 text-sm font-medium text-red-700 underline underline-offset-2 hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-300"
+                        aria-label={`Remove ${event.title || `event ${index + 1}`}`}
+                      >
+                        Remove
+                      </button>
+                    </div>
+
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <label className="text-sm font-medium text-[#003055] sm:col-span-2">
+                        Event title
+                        <input
+                          type="text"
+                          maxLength={200}
+                          value={event.title}
+                          onChange={(change) =>
+                            updateEvent(event.id, "title", change.target.value)
+                          }
+                          className="mt-1.5 w-full rounded-lg border border-[#B3BDCE] bg-white px-3 py-2.5 font-normal outline-none focus:border-[#003055] focus:ring-2 focus:ring-[#EFCC7D]"
+                        />
+                      </label>
+                      <label className="text-sm font-medium text-[#003055]">
+                        Start date
+                        <input
+                          type="date"
+                          value={event.start_date}
+                          onChange={(change) =>
+                            updateEvent(
+                              event.id,
+                              "start_date",
+                              change.target.value,
+                            )
+                          }
+                          className="mt-1.5 w-full rounded-lg border border-[#B3BDCE] bg-white px-3 py-2.5 font-normal outline-none focus:border-[#003055] focus:ring-2 focus:ring-[#EFCC7D]"
+                        />
+                      </label>
+                      <label className="text-sm font-medium text-[#003055]">
+                        End date{" "}
+                        <span className="font-normal text-[#7A8FAA]">
+                          (optional)
+                        </span>
+                        <input
+                          type="date"
+                          value={event.end_date}
+                          onChange={(change) =>
+                            updateEvent(
+                              event.id,
+                              "end_date",
+                              change.target.value,
+                            )
+                          }
+                          className="mt-1.5 w-full rounded-lg border border-[#B3BDCE] bg-white px-3 py-2.5 font-normal outline-none focus:border-[#003055] focus:ring-2 focus:ring-[#EFCC7D]"
+                        />
+                      </label>
+                      <label className="text-sm font-medium text-[#003055]">
+                        Start time{" "}
+                        <span className="font-normal text-[#7A8FAA]">
+                          (optional)
+                        </span>
+                        <input
+                          type="time"
+                          value={event.start_time}
+                          onChange={(change) =>
+                            updateEvent(
+                              event.id,
+                              "start_time",
+                              change.target.value,
+                            )
+                          }
+                          className="mt-1.5 w-full rounded-lg border border-[#B3BDCE] bg-white px-3 py-2.5 font-normal outline-none focus:border-[#003055] focus:ring-2 focus:ring-[#EFCC7D]"
+                        />
+                      </label>
+                      <label className="text-sm font-medium text-[#003055]">
+                        End time{" "}
+                        <span className="font-normal text-[#7A8FAA]">
+                          (optional)
+                        </span>
+                        <input
+                          type="time"
+                          value={event.end_time}
+                          onChange={(change) =>
+                            updateEvent(
+                              event.id,
+                              "end_time",
+                              change.target.value,
+                            )
+                          }
+                          className="mt-1.5 w-full rounded-lg border border-[#B3BDCE] bg-white px-3 py-2.5 font-normal outline-none focus:border-[#003055] focus:ring-2 focus:ring-[#EFCC7D]"
+                        />
+                      </label>
+                      <label className="text-sm font-medium text-[#003055]">
+                        Location{" "}
+                        <span className="font-normal text-[#7A8FAA]">
+                          (optional)
+                        </span>
+                        <input
+                          type="text"
+                          maxLength={300}
+                          value={event.location}
+                          onChange={(change) =>
+                            updateEvent(
+                              event.id,
+                              "location",
+                              change.target.value,
+                            )
+                          }
+                          className="mt-1.5 w-full rounded-lg border border-[#B3BDCE] bg-white px-3 py-2.5 font-normal outline-none focus:border-[#003055] focus:ring-2 focus:ring-[#EFCC7D]"
+                        />
+                      </label>
+                      <label className="text-sm font-medium text-[#003055] sm:col-span-2">
+                        Description{" "}
+                        <span className="font-normal text-[#7A8FAA]">
+                          (optional)
+                        </span>
+                        <textarea
+                          maxLength={2000}
+                          rows={3}
+                          value={event.description}
+                          onChange={(change) =>
+                            updateEvent(
+                              event.id,
+                              "description",
+                              change.target.value,
+                            )
+                          }
+                          className="mt-1.5 w-full resize-y rounded-lg border border-[#B3BDCE] bg-white px-3 py-2.5 font-normal outline-none focus:border-[#003055] focus:ring-2 focus:ring-[#EFCC7D]"
+                        />
+                      </label>
+                    </div>
+                  </article>
+                ))}
+              </div>
+
+              {generationStatus && (
+                <p
+                  className={`mt-4 text-sm ${
+                    generationStatus.type === "success"
+                      ? "text-green-700"
+                      : "text-red-700"
+                  }`}
+                  role={
+                    generationStatus.type === "error" ? "alert" : "status"
+                  }
+                >
+                  {generationStatus.message}
+                </p>
+              )}
+
+              <div className="mt-6 flex flex-col-reverse gap-3 border-t border-[#E1E8EC] pt-5 sm:flex-row sm:justify-between">
+                <button
+                  type="button"
+                  onClick={() => setStep("review")}
+                  className="rounded-lg border border-[#B3BDCE] px-5 py-3 text-sm font-semibold text-[#003055] transition hover:bg-[#F3F3F3] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#EFCC7D]"
+                >
+                  Back to files
+                </button>
+                <button
+                  type="button"
+                  onClick={exportCsv}
+                  disabled={isExporting || extractedEvents.length === 0}
+                  className="rounded-lg bg-[#003055] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#1A496D] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#EFCC7D] disabled:cursor-not-allowed disabled:bg-[#B3BDCE]"
+                >
+                  {isExporting ? "Preparing CSV..." : "Download edited CSV"}
+                </button>
+              </div>
             </section>
           </>
         )}
