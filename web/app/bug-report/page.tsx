@@ -1,32 +1,63 @@
 "use client";
 
 import Link from "next/link";
-import type { FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 
-const reportEmail = "williamt38@csp.edu";
+function BugReportPage() {
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [status, setStatus] = useState<{
+    type: "success" | "error";
+    message: string;
+  } | null>(null);
 
-function openEmailDraft(event: FormEvent<HTMLFormElement>) {
-  event.preventDefault();
+  async function submitReport(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setIsSubmitting(true);
+    setStatus(null);
 
-  // This frontend has no report API, so prepare a draft for the user's email app.
-  const formData = new FormData(event.currentTarget);
-  const summary = String(formData.get("summary") ?? "");
-  const body = [
-    `Summary: ${summary}`,
-    `Your email: ${String(formData.get("email") ?? "") || "Not provided"}`,
-    "",
-    "What happened:",
-    String(formData.get("details") ?? ""),
-  ].join("\n");
-  const subject = `Course Calendar Converter bug: ${summary}`;
+    const form = event.currentTarget;
+    const formData = new FormData(form);
 
-  window.location.href = `mailto:${reportEmail}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-}
+    try {
+      const response = await fetch("/api/bug-report", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          summary: formData.get("summary"),
+          email: formData.get("email"),
+          details: formData.get("details"),
+          company_url: formData.get("company_url"),
+        }),
+      });
+      const result: unknown = await response.json();
 
-const fieldClassName =
-  "mt-1.5 w-full rounded-lg border border-[#B3BDCE] bg-white px-3.5 py-3 text-sm text-[#003055] outline-none transition placeholder:text-[#7A8FAA] focus:border-[#E6B220] focus:ring-4 focus:ring-[#EFCC7D]/50";
+      if (!response.ok) {
+        const message =
+          typeof result === "object" &&
+          result !== null &&
+          "error" in result &&
+          typeof result.error === "string"
+            ? result.error
+            : "Unable to send your report right now. Please try again later.";
+        setStatus({ type: "error", message });
+        return;
+      }
 
-export default function BugReportPage() {
+      form.reset();
+      setStatus({
+        type: "success",
+        message: "Your report was sent. Thank you for helping us improve the app.",
+      });
+    } catch {
+      setStatus({
+        type: "error",
+        message: "Unable to send your report right now. Please try again later.",
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
   return (
     <main className="min-h-screen bg-[#f3f3f3] px-4 py-6 text-[#003055] sm:px-8 sm:py-10">
       <div className="mx-auto max-w-6xl">
@@ -73,9 +104,22 @@ export default function BugReportPage() {
         </section>
 
         <form
-          onSubmit={openEmailDraft}
-          className="mx-auto mt-8 max-w-3xl rounded-2xl border border-[#B3BDCE]/80 bg-white p-5 shadow-[0_20px_60px_-35px_rgba(0,48,85,0.28)] sm:mt-12 sm:p-7"
+          onSubmit={submitReport}
+          className="relative mx-auto mt-8 max-w-3xl rounded-2xl border border-[#B3BDCE]/80 bg-white p-5 shadow-[0_20px_60px_-35px_rgba(0,48,85,0.28)] sm:mt-12 sm:p-7"
         >
+          <div
+            aria-hidden="true"
+            className="absolute -left-[10000px] top-auto h-px w-px overflow-hidden"
+          >
+            <label htmlFor="company_url">Leave this field empty</label>
+            <input
+              id="company_url"
+              type="text"
+              name="company_url"
+              tabIndex={-1}
+              autoComplete="off"
+            />
+          </div>
           <div className="grid gap-5 sm:grid-cols-2">
             <label className="block text-sm font-semibold text-[#003055] sm:col-span-2">
               Short summary <span aria-hidden="true">*</span>
@@ -111,21 +155,30 @@ export default function BugReportPage() {
                 placeholder="Describe what you experienced."
               />
             </label>
-
           </div>
 
           <div className="mt-6 rounded-lg bg-[#F3F3F3] px-4 py-3 text-sm leading-6 text-[#4A6889]">
-            Submitting opens your email app with the report filled in. Review
-            it and press Send there; this site does not send the report
-            automatically.
+            Submitting sends your report directly to the site owner.
           </div>
+
+          {status && (
+            <p
+              className={`mt-4 text-sm ${
+                status.type === "success" ? "text-green-700" : "text-red-700"
+              }`}
+              role={status.type === "error" ? "alert" : "status"}
+            >
+              {status.message}
+            </p>
+          )}
 
           <div className="mt-6 flex justify-end">
             <button
               type="submit"
-              className="rounded-lg bg-[#003055] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#1A496D] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#EFCC7D]"
+              disabled={isSubmitting}
+              className="rounded-lg bg-[#003055] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#1A496D] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#EFCC7D] disabled:cursor-not-allowed disabled:opacity-60"
             >
-              Open email to send report
+              {isSubmitting ? "Sending..." : "Send bug report"}
             </button>
           </div>
         </form>
@@ -133,3 +186,8 @@ export default function BugReportPage() {
     </main>
   );
 }
+
+const fieldClassName =
+  "mt-1.5 w-full rounded-lg border border-[#B3BDCE] bg-white px-3.5 py-3 text-sm text-[#003055] outline-none transition placeholder:text-[#7A8FAA] focus:border-[#E6B220] focus:ring-4 focus:ring-[#EFCC7D]/50";
+
+export default BugReportPage;
