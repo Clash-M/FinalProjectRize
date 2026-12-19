@@ -1,0 +1,23 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    environment:
+      GEMINI_API_KEY: ${GEMINI_API_KEY:?Set GEMINI_API_KEY in the root .env file}
+      PYTHON_BACKEND_TOKEN: ${PYTHON_BACKEND_TOKEN:?Set PYTHON_BACKEND_TOKEN in the root .env file}
+    expose:
+      - "8080"
+
+  web:
+    build:
+      context: ./web
+    depends_on:
+      - api
+    environment:
+      PYTHON_API_URL: http://api:8080
+      PYTHON_BACKEND_TOKEN: ${PYTHON_BACKEND_TOKEN:?Set PYTHON_BACKEND_TOKEN in the root .env file}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      RESEND_FROM_EMAIL: ${RESEND_FROM_EMAIL:-}
+    ports:
+      - "3000:8080"
