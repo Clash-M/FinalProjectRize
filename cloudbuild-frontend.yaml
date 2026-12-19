@@ -24,6 +24,8 @@ steps:
       - --region=${_REGION}
       - --platform=managed
       - --allow-unauthenticated
+      - --update-env-vars=PYTHON_API_URL=https://course-calendar-converter-api-754210164471.us-central1.run.app
+      - --update-secrets=PYTHON_BACKEND_TOKEN=python-backend-token:latest
 
 images:
   - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPOSITORY}/course-calendar-converter:$BUILD_ID
