@@ -5,15 +5,17 @@ CCCN is intended to turn course materials into a CSV file that can be imported i
 
 ## Current web app
 - Course Calendar Converter interface with Concordia St. Paul-inspired navy and gold colors, Merriweather Sans body text, and Oswald headings.
-- Upload interface for PDF, PNG, JPG, JPEG, DOCX, and HTML files, including drag-and-drop, multiple selection, duplicate filtering, and unsupported-file feedback.
+- Upload interface for PDF, PNG, JPG, JPEG, DOCX, and HTML files, including drag-and-drop, multiple selection, duplicate filtering, type checks, a 10 MB per-file limit, a 25 MB total limit, and a 10-file limit.
 - A review step that lists selected files before conversion. The CSV preview is a placeholder, and Generate CSV is disabled until conversion is implemented. Which will be added next sprint.
-- Bug report form at `/bug-report` for a summary, optional email, and issue details. Submitting opens a prefilled email to `williamt38@csp.edu`; the user must send it from their email app. This will be changed to send to my email automatically from my website
+- File conversion and AI processing are not implemented yet; selected files stay in the browser, and there is no AI endpoint to rate limit.
+- Bug report form at `/bug-report` for a summary, optional email, and issue details. Reports are sent to `williamt38@csp.edu` through the Resend API.
+- Bug reports enforce field and request-size limits, include a honeypot, and are limited to five submissions per IP per 15 minutes. This rate limit is in-memory per server instance; use a shared limiter or Cloud Armor for stronger limits across scaled instances.
 - The page describes the intended Google Calendar workflow: upload the generated CSV to add event dates.
 
 ## How to run
 1. Clone the repository: `git clone https://github.com/Clash-M/FinalProjectRize.git`
 2. Install dependencies: `npm install`
-3. Set up environment variables: `cp .env.example .env`
+3. Set `RESEND_API_KEY` and `RESEND_FROM_EMAIL` in `.env`. The sender address must belong to a domain verified with Resend. When running the frontend from `web/`, make those variables available to the Next.js process (for example, copy the root `.env` to `web/.env.local`). Set the same variables in your Cloud Run service for production; do not put API keys in frontend-prefixed variables or commit them.
 4. Start the app: `npm run dev`
 
 ## Run the frontend with Docker

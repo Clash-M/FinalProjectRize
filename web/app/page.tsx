@@ -4,16 +4,20 @@ import { useRef, useState } from "react";
 import Link from "next/link";
 
 const acceptedTypes = ".pdf,.png,.jpg,.jpeg,.docx,.html,.htm";
-// Keep this extension allowlist aligned with the file input's accepted types.
-const acceptedExtensions = new Set([
-  "pdf",
-  "png",
-  "jpg",
-  "jpeg",
-  "docx",
-  "html",
-  "htm",
-]);
+const maxFileSizeBytes = 10 * 1024 * 1024;
+const maxTotalSizeBytes = 25 * 1024 * 1024;
+const maxFileCount = 10;
+const allowedMimeTypes: Record<string, string[]> = {
+  pdf: ["application/pdf"],
+  png: ["image/png"],
+  jpg: ["image/jpeg"],
+  jpeg: ["image/jpeg"],
+  docx: [
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  ],
+  html: ["text/html", "application/xhtml+xml"],
+  htm: ["text/html", "application/xhtml+xml"],
+};
 
 function formatSize(bytes: number) {
   if (bytes < 1024 * 1024) {
@@ -26,6 +30,18 @@ function fileExtension(name: string) {
   return name.split(".").pop()?.toLowerCase() ?? "";
 }
 
+function hasSupportedType(file: File) {
+  const supportedMimeTypes = allowedMimeTypes[fileExtension(file.name)];
+  if (!supportedMimeTypes) return false;
+
+  const mimeType = file.type.toLowerCase();
+  return (
+    !mimeType ||
+    mimeType === "application/octet-stream" ||
+    supportedMimeTypes.includes(mimeType)
+  );
+}
+
 export default function Home() {
   const inputRef = useRef<HTMLInputElement>(null);
   const [files, setFiles] = useState<File[]>([]);
@@ -36,30 +52,60 @@ export default function Home() {
 
   function addFiles(incoming: FileList | File[]) {
     const selected = Array.from(incoming);
-    const supported = selected.filter((file) =>
-      acceptedExtensions.has(fileExtension(file.name)),
-    );
+    const messages: string[] = [];
+    const supported = selected.filter(hasSupportedType);
     const unsupportedCount = selected.length - supported.length;
-
-    // Ignore duplicate selections while preserving files already in the list.
-    setFiles((current) => {
-      const additions = supported.filter(
-        (file) =>
-          !current.some(
-            (existing) =>
-              existing.name === file.name &&
-              existing.size === file.size &&
-              existing.lastModified === file.lastModified,
-          ),
-      );
-      return [...current, ...additions];
-    });
-
-    setError(
-      unsupportedCount
-        ? `${unsupportedCount} unsupported file${unsupportedCount === 1 ? "" : "s"} skipped. Choose a PDF, PNG, DOCX, or HTML file.`
-        : "",
+    const nonEmptyFiles = supported.filter((file) => file.size > 0);
+    const emptyCount = supported.length - nonEmptyFiles.length;
+    const inSizeLimit = nonEmptyFiles.filter(
+      (file) => file.size <= maxFileSizeBytes,
     );
+    const oversizedCount = nonEmptyFiles.length - inSizeLimit.length;
+    const additions: File[] = [];
+    let totalSize = files.reduce((total, file) => total + file.size, 0);
+    let fileCount = files.length;
+    let tooManyCount = 0;
+    let totalSizeExceededCount = 0;
+
+    for (const file of inSizeLimit) {
+      const isDuplicate = [...files, ...additions].some(
+        (existing) =>
+          existing.name === file.name &&
+          existing.size === file.size &&
+          existing.lastModified === file.lastModified,
+      );
+      if (isDuplicate) continue;
+
+      if (fileCount >= maxFileCount) {
+        tooManyCount += 1;
+        continue;
+      }
+      if (totalSize + file.size > maxTotalSizeBytes) {
+        totalSizeExceededCount += 1;
+        continue;
+      }
+
+      additions.push(file);
+      fileCount += 1;
+      totalSize += file.size;
+    }
+
+    setFiles([...files, ...additions]);
+
+    if (unsupportedCount) {
+      messages.push(`${unsupportedCount} file(s) had an unsupported type.`);
+    }
+    if (emptyCount) messages.push(`${emptyCount} empty file(s) were skipped.`);
+    if (oversizedCount) {
+      messages.push(`${oversizedCount} file(s) exceed the 10 MB per-file limit.`);
+    }
+    if (tooManyCount) {
+      messages.push(`Only ${maxFileCount} files can be selected.`);
+    }
+    if (totalSizeExceededCount) {
+      messages.push("The 25 MB total file size limit was reached.");
+    }
+    setError(messages.join(" "));
   }
 
   function removeFile(index: number) {
@@ -157,7 +203,7 @@ export default function Home() {
               </span>
             </span>
             <span className="mt-4 text-xs text-[#7A8FAA]">
-              PDF, PNG, DOCX, or HTML
+              PDF, PNG, JPG, DOCX, or HTML · 10 MB each, 25 MB total, up to 10 files
             </span>
           </button>
           <input
