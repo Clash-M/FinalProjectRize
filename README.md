@@ -28,6 +28,57 @@ The Python API is a separate service. Its own request validation checks file sig
 - Backend unit tests: `python -m unittest discover -s backend/tests -p "test_*.py" -v`
 - GitHub Actions runs backend tests, frontend tests, lint, and the frontend build on every push and pull request.
 
+## Automatic deployment to Cloud Run
+
+After the one-time setup below, a push to `main` deploys the API and then the frontend, but only after all CI jobs pass. Pull requests and pushes to other branches do not deploy.
+
+GitHub Actions authenticates with Workload Identity Federation; no service-account key is stored in GitHub. Run these commands in Cloud Shell, with the intended GCP project selected. You need permission to manage IAM and service accounts.
+
+```bash
+PROJECT_ID="$(gcloud config get-value project)"
+PROJECT_NUMBER="$(gcloud projects describe "$PROJECT_ID" --format='value(projectNumber)')"
+DEPLOYER_SA="github-build-submitter@${PROJECT_ID}.iam.gserviceaccount.com"
+
+gcloud services enable iam.googleapis.com iamcredentials.googleapis.com sts.googleapis.com cloudresourcemanager.googleapis.com serviceusage.googleapis.com cloudbuild.googleapis.com --project="$PROJECT_ID"
+
+gcloud iam service-accounts create github-build-submitter --project="$PROJECT_ID"
+gcloud projects add-iam-policy-binding "$PROJECT_ID" \
+  --member="serviceAccount:${DEPLOYER_SA}" \
+  --role=roles/cloudbuild.builds.editor
+gcloud projects add-iam-policy-binding "$PROJECT_ID" \
+  --member="serviceAccount:${DEPLOYER_SA}" \
+  --role=roles/serviceusage.serviceUsageConsumer
+
+gcloud iam workload-identity-pools create github-actions \
+  --project="$PROJECT_ID" --location=global \
+  --display-name="GitHub Actions"
+gcloud iam workload-identity-pools providers create-oidc github \
+  --project="$PROJECT_ID" --location=global \
+  --workload-identity-pool=github-actions \
+  --display-name="FinalProjectRize GitHub provider" \
+  --issuer-uri="https://token.actions.githubusercontent.com" \
+  --attribute-mapping="google.subject=assertion.sub,attribute.repository=assertion.repository" \
+  --attribute-condition="assertion.repository == 'Clash-M/FinalProjectRize' && assertion.ref == 'refs/heads/main'"
+gcloud iam service-accounts add-iam-policy-binding "$DEPLOYER_SA" \
+  --project="$PROJECT_ID" \
+  --role=roles/iam.workloadIdentityUser \
+  --member="principalSet://iam.googleapis.com/projects/${PROJECT_NUMBER}/locations/global/workloadIdentityPools/github-actions/attribute.repository/Clash-M/FinalProjectRize"
+
+gcloud storage buckets add-iam-policy-binding "gs://${PROJECT_ID}_cloudbuild" \
+  --member="serviceAccount:${DEPLOYER_SA}" \
+  --role=roles/storage.objectAdmin
+```
+
+If Cloud Build reports a different source-staging bucket, grant the same bucket-level role on the bucket named in that error instead.
+
+In GitHub, open **Settings → Secrets and variables → Actions → Variables** and add:
+
+- `GCP_PROJECT_ID`: the project ID printed by `gcloud config get-value project` (not the project number).
+- `GCP_WORKLOAD_IDENTITY_PROVIDER`: `projects/PROJECT_NUMBER/locations/global/workloadIdentityPools/github-actions/providers/github`, using the project number printed above.
+- `GCP_BUILD_SUBMITTER`: the service account email in `$DEPLOYER_SA`.
+
+The Cloud Build service account must already have the Artifact Registry, Cloud Run, and Secret Manager permissions described below. Once configured, merge to `main` to run a deployment; check the GitHub **Actions** tab for status.
+
 ## Deploy the Python API to Cloud Run
 
 Create a Secret Manager secret named `python-backend-token` using the same random value as `PYTHON_BACKEND_TOKEN` in `.env`. Grant the API service account access to this secret and the existing `gemini-flash-api-key` secret. Build and deploy the API:
