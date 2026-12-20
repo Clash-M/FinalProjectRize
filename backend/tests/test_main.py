@@ -3,7 +3,7 @@ import io
 import json
 import os
 import unittest
-from datetime import date
+from datetime import date, datetime
 from unittest.mock import patch
 
 from fastapi import HTTPException
@@ -11,7 +11,14 @@ from fastapi.testclient import TestClient
 import httpx
 
 from backend import main
-from backend.main import parse_events, render_calendar_csv, validate_material
+from backend.main import (
+    UploadedMaterial,
+    build_gemini_parts,
+    extract_html_text,
+    parse_events,
+    render_calendar_csv,
+    validate_material,
+)
 
 
 class CalendarCsvTests(unittest.TestCase):
@@ -66,6 +73,84 @@ class CalendarCsvTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             parse_events(response)
 
+    def test_invalid_gemini_time_range_is_kept_all_day_with_warning(self) -> None:
+        response = (
+            '{"events":[{"title":"Syllabus quiz","start_date":"2026-09-10",'
+            '"end_date":"","start_time":"08:00","end_time":"08:00",'
+            '"description":"","location":""}]}'
+        )
+        warnings: list[str] = []
+
+        events = parse_events(response, warnings=warnings)
+
+        self.assertIsNone(events[0].start_time)
+        self.assertIsNone(events[0].end_time)
+        self.assertIn("Syllabus quiz", warnings[0])
+        self.assertIn("all-day event", warnings[0])
+
+    def test_single_gemini_due_time_is_kept_all_day_with_warning(self) -> None:
+        response = (
+            '{"events":[{"title":"Syllabus quiz","start_date":"2026-09-10",'
+            '"end_date":"","start_time":"08:00","end_time":"",'
+            '"description":"","location":""}]}'
+        )
+        warnings: list[str] = []
+
+        events = parse_events(response, warnings=warnings)
+
+        self.assertIsNone(events[0].start_time)
+        self.assertIsNone(events[0].end_time)
+        self.assertIn("only one time", warnings[0])
+
+    def test_invalid_time_range_remains_rejected_without_warning_collection(self) -> None:
+        response = (
+            '{"events":[{"title":"Lecture","start_date":"2026-09-10",'
+            '"end_date":"","start_time":"10:00","end_time":"09:00",'
+            '"description":"","location":""}]}'
+        )
+
+        with self.assertRaisesRegex(ValueError, "invalid event time range"):
+            parse_events(response)
+
+    def test_html_extraction_preserves_table_row_and_column_structure(self) -> None:
+        html = b"""
+        <table>
+          <tr><th>Week</th><th>Tuesday</th></tr>
+          <tr><td>9/6-12</td><td>Assignment due</td></tr>
+        </table>
+        """
+
+        text = extract_html_text(html)
+
+        self.assertIn("Week | Tuesday", text)
+        self.assertIn("9/6-12 | Assignment due", text)
+
+    def test_course_year_is_added_to_gemini_prompt(self) -> None:
+        material = UploadedMaterial(
+            name="schedule.html",
+            extension="html",
+            data=b"<table><tr><td>9/6-12</td></tr></table>",
+        )
+
+        parts = build_gemini_parts([material], course_year=2026)
+
+        self.assertIn("Starting calendar year for dates without a year: 2026", parts[0]["text"])
+        self.assertIn("9/6-12", parts[2]["text"])
+
+    def test_current_year_is_the_default_starting_year(self) -> None:
+        material = UploadedMaterial(
+            name="schedule.html",
+            extension="html",
+            data=b"<table><tr><td>9/6-12</td></tr></table>",
+        )
+
+        parts = build_gemini_parts([material])
+
+        self.assertIn(
+            f"Starting calendar year for dates without a year: {datetime.now().year}",
+            parts[0]["text"],
+        )
+
     def test_pdf_signature_is_checked_without_mutating_allowlist(self) -> None:
         validate_material("notes.pdf", "application/pdf", b"%PDF-1.7")
 
@@ -76,6 +161,82 @@ class CalendarCsvTests(unittest.TestCase):
 
 
 class ConversionEndpointTests(unittest.TestCase):
+    def test_html_schedule_uses_year_and_keeps_table_context(self) -> None:
+        event_data = {
+            "events": [
+                {
+                    "title": "Assignment due",
+                    "start_date": "2026-09-08",
+                    "end_date": "",
+                    "start_time": "08:00",
+                    "end_time": "08:00",
+                    "description": "",
+                    "location": "",
+                }
+            ]
+        }
+        html = b"""
+        <table>
+          <tr><th>Week</th><th>Topic</th><th>Tuesday</th></tr>
+          <tr>
+            <td>9/6-12</td>
+            <td>Computer System Components</td>
+            <td>Assignment due</td>
+          </tr>
+        </table>
+        """
+        captured_parts: list[dict[str, object]] = []
+
+        class FakeGeminiClient:
+            async def __aenter__(self):
+                return self
+
+            async def __aexit__(self, exc_type, exc_value, traceback):
+                return None
+
+            async def post(self, url, headers, **kwargs):
+                captured_parts.extend(kwargs["json"]["contents"][0]["parts"])
+                return httpx.Response(
+                    200,
+                    json={
+                        "candidates": [
+                            {
+                                "content": {
+                                    "parts": [{"text": json.dumps(event_data)}]
+                                }
+                            }
+                        ]
+                    },
+                )
+
+        environment = {
+            "PYTHON_BACKEND_TOKEN": "test-token",
+            "GEMINI_API_KEY": "test-gemini-key",
+        }
+        with (
+            patch.dict(os.environ, environment),
+            patch("backend.main.httpx.AsyncClient", return_value=FakeGeminiClient()),
+        ):
+            response = TestClient(main.app).post(
+                "/convert",
+                headers={"X-Internal-Token": "test-token"},
+                data={"course_year": "2026"},
+                files=[("files", ("schedule.html", html, "text/html"))],
+            )
+
+        self.assertEqual(response.status_code, 200)
+        prompt = "\n".join(
+            part["text"] for part in captured_parts if isinstance(part.get("text"), str)
+        )
+        self.assertIn("Starting calendar year for dates without a year: 2026", prompt)
+        self.assertIn(
+            "9/6-12 | Computer System Components | Assignment due",
+            prompt,
+        )
+        self.assertEqual(response.json()["events"][0]["start_date"], "2026-09-08")
+        self.assertEqual(response.json()["events"][0]["start_time"], "")
+        self.assertIn("invalid time range", response.json()["warnings"][0])
+
     def test_gemini_rejection_details_are_logged(self) -> None:
         response = httpx.Response(
             400,

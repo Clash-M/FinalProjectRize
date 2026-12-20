@@ -8,6 +8,12 @@ export type CalendarEventInput = {
   location: string;
 };
 
+export type CalendarEventSummary = {
+  eventCount: number;
+  earliestDate: string | null;
+  latestDate: string | null;
+};
+
 function isIsoDate(value: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith("0000")) {
     return false;
@@ -17,6 +23,21 @@ function isIsoDate(value: string) {
     !Number.isNaN(parsed.getTime()) &&
     parsed.toISOString().slice(0, 10) === value
   );
+}
+
+export function summarizeEvents(
+  events: CalendarEventInput[],
+): CalendarEventSummary {
+  const dates = events
+    .flatMap((event) => [event.start_date, event.end_date])
+    .filter(isIsoDate)
+    .sort();
+
+  return {
+    eventCount: events.length,
+    earliestDate: dates[0] ?? null,
+    latestDate: dates[dates.length - 1] ?? null,
+  };
 }
 
 export function validateEvents(events: CalendarEventInput[]) {

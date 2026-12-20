@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  summarizeEvents,
   validateEvents,
   type CalendarEventInput,
 } from "../lib/calendar-validation";
@@ -13,6 +14,35 @@ const validAllDayEvent: CalendarEventInput = {
   description: "",
   location: "",
 };
+
+describe("summarizeEvents", () => {
+  it("counts events and includes multi-day end dates in the range", () => {
+    expect(
+      summarizeEvents([
+        {
+          ...validAllDayEvent,
+          start_date: "2026-12-10",
+          end_date: "2026-12-12",
+        },
+        { ...validAllDayEvent, start_date: "2026-11-05" },
+      ]),
+    ).toEqual({
+      eventCount: 2,
+      earliestDate: "2026-11-05",
+      latestDate: "2026-12-12",
+    });
+  });
+
+  it("returns no date range when events have no valid dates", () => {
+    expect(
+      summarizeEvents([{ ...validAllDayEvent, start_date: "2026-02-30" }]),
+    ).toEqual({
+      eventCount: 1,
+      earliestDate: null,
+      latestDate: null,
+    });
+  });
+});
 
 describe("validateEvents", () => {
   it("accepts an all-day event", () => {

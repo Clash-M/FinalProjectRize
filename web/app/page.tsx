@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import Link from "next/link";
 import {
+  summarizeEvents,
   validateEvents,
   type CalendarEventInput,
 } from "@/lib/calendar-validation";
@@ -56,6 +57,15 @@ function formatSize(bytes: number) {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+function formatSummaryDate(value: string) {
+  return new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(`${value}T00:00:00Z`));
+}
+
 function fileExtension(name: string) {
   return name.split(".").pop()?.toLowerCase() ?? "";
 }
@@ -78,13 +88,21 @@ export default function Home() {
   const [isDragging, setIsDragging] = useState(false);
   const [error, setError] = useState("");
   const [isGenerating, setIsGenerating] = useState(false);
+  const [courseYear, setCourseYear] = useState("");
   const [generationStatus, setGenerationStatus] = useState<{
-    type: "success" | "error";
+    type: "success" | "error" | "warning";
     message: string;
   } | null>(null);
   const [extractedEvents, setExtractedEvents] = useState<EditableCalendarEvent[]>([]);
   const [isExporting, setIsExporting] = useState(false);
   const [step, setStep] = useState<"upload" | "review" | "events">("upload");
+  const eventSummary = summarizeEvents(extractedEvents);
+  const dateRange =
+    eventSummary.earliestDate && eventSummary.latestDate
+      ? eventSummary.earliestDate === eventSummary.latestDate
+        ? formatSummaryDate(eventSummary.earliestDate)
+        : `${formatSummaryDate(eventSummary.earliestDate)} – ${formatSummaryDate(eventSummary.latestDate)}`
+      : "No valid dates yet";
 
   function addFiles(incoming: FileList | File[]) {
     const selected = Array.from(incoming);
@@ -154,6 +172,7 @@ export default function Home() {
 
     const formData = new FormData();
     files.forEach((file) => formData.append("files", file, file.name));
+    if (courseYear) formData.append("course_year", courseYear);
 
     try {
       const response = await fetch("/api/convert", {
@@ -197,12 +216,22 @@ export default function Home() {
         return;
       }
 
+      const warnings =
+        "warnings" in payload &&
+        Array.isArray(payload.warnings) &&
+        payload.warnings.every((warning) => typeof warning === "string")
+          ? payload.warnings
+          : [];
+
       setExtractedEvents(
         payload.events.map((event, index) => ({
           id: `${Date.now()}-${index}`,
           ...event,
         })),
       );
+      if (warnings.length > 0) {
+        setGenerationStatus({ type: "warning", message: warnings.join(" ") });
+      }
       setStep("events");
     } catch {
       setGenerationStatus({
@@ -528,11 +557,41 @@ export default function Home() {
                 </p>
               </div>
 
+              <div className="mt-5">
+                <label
+                  htmlFor="course-year"
+                  className="block text-sm font-medium text-[#003055]"
+                >
+                  Calendar year for dates that omit it{" "}
+                  <span className="font-normal text-[#7A8FAA]">(optional)</span>
+                </label>
+                <input
+                  id="course-year"
+                  type="number"
+                  min={1900}
+                  max={2100}
+                  step={1}
+                  value={courseYear}
+                  onChange={(event) => setCourseYear(event.target.value)}
+                  aria-describedby="course-year-help"
+                  className="mt-1.5 w-full max-w-xs rounded-lg border border-[#B3BDCE] bg-white px-3 py-2.5 outline-none focus:border-[#003055] focus:ring-2 focus:ring-[#EFCC7D]"
+                />
+                <p
+                  id="course-year-help"
+                  className="mt-1.5 text-xs leading-5 text-[#7A8FAA]"
+                >
+                  Yearless dates default to the current year. Enter a different
+                  year to override that default.
+                </p>
+              </div>
+
               {generationStatus && (
                 <p
                   className={`mt-4 text-sm ${
                     generationStatus.type === "success"
                       ? "text-green-700"
+                      : generationStatus.type === "warning"
+                        ? "text-amber-700"
                       : "text-red-700"
                   }`}
                   role={
@@ -573,10 +632,31 @@ export default function Home() {
                 Review extracted events
               </h1>
               <p className="mx-auto mt-4 max-w-xl text-base leading-7 text-[#4A6889] sm:text-lg">
-                Gemini found {extractedEvents.length}{" "}
-                {extractedEvents.length === 1 ? "event" : "events"}. Review
-                every detail and edit anything that looks off before exporting.
+                Review the extracted event details and edit anything that looks
+                off before exporting.
               </p>
+            </section>
+
+            <section
+              aria-label="Event summary"
+              className="mx-auto mt-6 grid max-w-5xl gap-3 sm:grid-cols-2"
+            >
+              <div className="rounded-2xl border border-[#B3BDCE]/80 bg-white p-5 shadow-sm">
+                <h2 className="text-sm font-medium text-[#4A6889]">
+                  Total events
+                </h2>
+                <p className="mt-1 text-3xl font-semibold text-[#003055]">
+                  {eventSummary.eventCount}
+                </p>
+              </div>
+              <div className="rounded-2xl border border-[#B3BDCE]/80 bg-white p-5 shadow-sm">
+                <h2 className="text-sm font-medium text-[#4A6889]">
+                  Date range
+                </h2>
+                <p className="mt-1 text-xl font-semibold text-[#003055]">
+                  {dateRange}
+                </p>
+              </div>
             </section>
 
             <section className="mx-auto mt-8 max-w-5xl rounded-2xl border border-[#B3BDCE]/80 bg-white p-4 shadow-[0_20px_60px_-35px_rgba(0,48,85,0.28)] sm:mt-12 sm:p-7">
@@ -755,6 +835,8 @@ export default function Home() {
                   className={`mt-4 text-sm ${
                     generationStatus.type === "success"
                       ? "text-green-700"
+                      : generationStatus.type === "warning"
+                        ? "text-amber-700"
                       : "text-red-700"
                   }`}
                   role={

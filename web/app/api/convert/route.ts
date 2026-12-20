@@ -59,6 +59,21 @@ export async function POST(request: Request) {
     return errorResponse(`Upload between 1 and ${maxFileCount} files.`, 400);
   }
 
+  const courseYearEntry = formData.get("course_year");
+  let courseYear: string | undefined;
+  if (courseYearEntry !== null) {
+    if (
+      typeof courseYearEntry !== "string" ||
+      (courseYearEntry !== "" &&
+        (!/^\d{4}$/.test(courseYearEntry) ||
+          Number(courseYearEntry) < 1900 ||
+          Number(courseYearEntry) > 2100))
+    ) {
+      return errorResponse("Enter a calendar year between 1900 and 2100.", 400);
+    }
+    if (courseYearEntry !== "") courseYear = courseYearEntry;
+  }
+
   const files: File[] = [];
   let totalSize = 0;
   for (const entry of entries) {
@@ -108,6 +123,7 @@ export async function POST(request: Request) {
   for (const file of files) {
     backendForm.append("files", file, file.name);
   }
+  if (courseYear) backendForm.append("course_year", courseYear);
 
   let backendResponse: Response;
   try {
