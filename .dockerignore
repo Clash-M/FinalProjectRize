@@ -1,5 +1,4 @@
-.env
-.env.*
+.env*
 gha-creds-*.json
 .git
 .gcloudignore

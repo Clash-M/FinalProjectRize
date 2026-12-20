@@ -54,8 +54,6 @@ In GitHub, open **Settings → Secrets and variables → Actions → Secrets** a
 
 The service account in `GCP_SA_KEY` needs permission to submit Cloud Builds and upload source to the Cloud Build staging bucket (typically `roles/cloudbuild.builds.editor`, `roles/serviceusage.serviceUsageConsumer`, and bucket-level `roles/storage.objectAdmin`). The Cloud Build service account must separately have the Artifact Registry, Cloud Run, and Secret Manager permissions described below. Once configured, merge to `main` to run a deployment; check the GitHub **Actions** tab for status.
 
-The Cloud Build service account must already have the Artifact Registry, Cloud Run, and Secret Manager permissions described below. Once configured, merge to `main` to run a deployment; check the GitHub **Actions** tab for status.
-
 ## Deploy the Python API to Cloud Run
 
 Create a Secret Manager secret named `python-backend-token` using the same random value as `PYTHON_BACKEND_TOKEN` in `.env`. Grant the API service account access to this secret and the existing `gemini-flash-api-key` secret. Build and deploy the API:
