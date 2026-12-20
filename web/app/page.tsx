@@ -97,12 +97,12 @@ export default function Home() {
   const [isExporting, setIsExporting] = useState(false);
   const [step, setStep] = useState<"upload" | "review" | "events">("upload");
   const eventSummary = summarizeEvents(extractedEvents);
-  const dateRange =
-    eventSummary.earliestDate && eventSummary.latestDate
-      ? eventSummary.earliestDate === eventSummary.latestDate
-        ? formatSummaryDate(eventSummary.earliestDate)
-        : `${formatSummaryDate(eventSummary.earliestDate)} – ${formatSummaryDate(eventSummary.latestDate)}`
-      : "No valid dates yet";
+  const earliestDateLabel = eventSummary.earliestDate
+    ? formatSummaryDate(eventSummary.earliestDate)
+    : "No valid dates";
+  const latestDateLabel = eventSummary.latestDate
+    ? formatSummaryDate(eventSummary.latestDate)
+    : "No valid dates";
 
   function addFiles(incoming: FileList | File[]) {
     const selected = Array.from(incoming);
@@ -639,7 +639,7 @@ export default function Home() {
 
             <section
               aria-label="Event summary"
-              className="mx-auto mt-6 grid max-w-5xl gap-3 sm:grid-cols-2"
+              className="mx-auto mt-6 grid max-w-5xl gap-3 sm:grid-cols-2 lg:grid-cols-4"
             >
               <div className="rounded-2xl border border-[#B3BDCE]/80 bg-white p-5 shadow-sm">
                 <h2 className="text-sm font-medium text-[#4A6889]">
@@ -651,13 +651,44 @@ export default function Home() {
               </div>
               <div className="rounded-2xl border border-[#B3BDCE]/80 bg-white p-5 shadow-sm">
                 <h2 className="text-sm font-medium text-[#4A6889]">
-                  Date range
+                  Earliest date
                 </h2>
                 <p className="mt-1 text-xl font-semibold text-[#003055]">
-                  {dateRange}
+                  {earliestDateLabel}
                 </p>
               </div>
+              <div className="rounded-2xl border border-[#B3BDCE]/80 bg-white p-5 shadow-sm">
+                <h2 className="text-sm font-medium text-[#4A6889]">
+                  Latest date
+                </h2>
+                <p className="mt-1 text-xl font-semibold text-[#003055]">
+                  {latestDateLabel}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={exportCsv}
+                disabled={isExporting || extractedEvents.length === 0}
+                className="rounded-lg bg-[#003055] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#1A496D] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#EFCC7D] disabled:cursor-not-allowed disabled:bg-[#B3BDCE]"
+              >
+                {isExporting ? "Preparing CSV..." : "Download edited CSV"}
+              </button>
             </section>
+
+            {generationStatus && (
+              <p
+                className={`mx-auto mt-4 max-w-5xl text-sm ${
+                  generationStatus.type === "success"
+                    ? "text-green-700"
+                    : generationStatus.type === "warning"
+                      ? "text-amber-700"
+                      : "text-red-700"
+                }`}
+                role={generationStatus.type === "error" ? "alert" : "status"}
+              >
+                {generationStatus.message}
+              </p>
+            )}
 
             <section className="mx-auto mt-8 max-w-5xl rounded-2xl border border-[#B3BDCE]/80 bg-white p-4 shadow-[0_20px_60px_-35px_rgba(0,48,85,0.28)] sm:mt-12 sm:p-7">
               <div className="flex flex-col gap-3 border-b border-[#E1E8EC] pb-5 sm:flex-row sm:items-center sm:justify-between">
@@ -667,7 +698,8 @@ export default function Home() {
                   </h2>
                   <p className="mt-1 text-sm leading-6 text-[#4A6889]">
                     Check dates and times against your course materials. Leave
-                    both time fields blank for an all-day event.
+                    both time fields blank for an all-day event. Scroll
+                    horizontally to review each event.
                   </p>
                 </div>
                 <button
@@ -680,11 +712,15 @@ export default function Home() {
                 </button>
               </div>
 
-              <div className="mt-5 space-y-4">
+              <div
+                aria-label="Editable event cards; scroll horizontally to review all events"
+                className="mt-5 grid auto-cols-[85%] grid-flow-col snap-x snap-mandatory gap-4 overflow-x-auto overscroll-x-contain pb-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#EFCC7D] sm:auto-cols-[calc(50%_-_0.5rem)]"
+                tabIndex={0}
+              >
                 {extractedEvents.map((event, index) => (
                   <article
                     key={event.id}
-                    className="rounded-xl border border-[#B3BDCE] bg-[#F3F3F3]/50 p-4 sm:p-5"
+                    className="min-w-0 snap-start rounded-xl border border-[#B3BDCE] bg-[#F3F3F3]/50 p-4 sm:p-5"
                   >
                     <div className="mb-4 flex items-center justify-between gap-3">
                       <h3 className="truncate text-base font-semibold text-[#003055]">
@@ -705,8 +741,8 @@ export default function Home() {
                       </button>
                     </div>
 
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      <label className="text-sm font-medium text-[#003055] sm:col-span-2">
+                    <div className="grid gap-4 lg:grid-cols-2">
+                      <label className="text-sm font-medium text-[#003055] lg:col-span-2">
                         Event title
                         <input
                           type="text"
@@ -806,7 +842,7 @@ export default function Home() {
                           className="mt-1.5 w-full rounded-lg border border-[#B3BDCE] bg-white px-3 py-2.5 font-normal outline-none focus:border-[#003055] focus:ring-2 focus:ring-[#EFCC7D]"
                         />
                       </label>
-                      <label className="text-sm font-medium text-[#003055] sm:col-span-2">
+                      <label className="text-sm font-medium text-[#003055] lg:col-span-2">
                         Description{" "}
                         <span className="font-normal text-[#7A8FAA]">
                           (optional)
@@ -829,23 +865,6 @@ export default function Home() {
                   </article>
                 ))}
               </div>
-
-              {generationStatus && (
-                <p
-                  className={`mt-4 text-sm ${
-                    generationStatus.type === "success"
-                      ? "text-green-700"
-                      : generationStatus.type === "warning"
-                        ? "text-amber-700"
-                      : "text-red-700"
-                  }`}
-                  role={
-                    generationStatus.type === "error" ? "alert" : "status"
-                  }
-                >
-                  {generationStatus.message}
-                </p>
-              )}
 
               <div className="mt-6 flex flex-col-reverse gap-3 border-t border-[#E1E8EC] pt-5 sm:flex-row sm:justify-between">
                 <button
