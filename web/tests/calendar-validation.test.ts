@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  isPastEventStartDate,
   summarizeEvents,
   validateEvents,
   type CalendarEventInput,
@@ -14,6 +15,17 @@ const validAllDayEvent: CalendarEventInput = {
   description: "",
   location: "",
 };
+
+describe("isPastEventStartDate", () => {
+  const today = new Date(2026, 11, 20);
+
+  it("flags dates before today but not today, future, or invalid dates", () => {
+    expect(isPastEventStartDate("2026-12-19", today)).toBe(true);
+    expect(isPastEventStartDate("2026-12-20", today)).toBe(false);
+    expect(isPastEventStartDate("2026-12-21", today)).toBe(false);
+    expect(isPastEventStartDate("2026-02-30", today)).toBe(false);
+  });
+});
 
 describe("summarizeEvents", () => {
   it("counts events and includes multi-day end dates in the range", () => {

@@ -7,6 +7,7 @@ CCCN turns course materials into a Google Calendar-compatible CSV using Gemini.
 - Course Calendar Converter interface with Concordia St. Paul-inspired navy and gold colors, Merriweather Sans body text, and Oswald headings.
 - Upload interface for PDF, PNG, JPG, JPEG, DOCX, and HTML files, including drag-and-drop, multiple selection, duplicate filtering, type checks, a 10 MB per-file limit, a 14 MB total limit, and a five-file limit.
 - A file review step, followed by an editable list of Gemini-extracted events with a live count, earliest/latest dates, and a top-of-page CSV download button. Users can add, edit, or remove events before downloading the CSV; events with no explicit time are exported as all-day events.
+- Events with past start dates are flagged during review but remain editable and exportable.
 - Yearless dates default to the current calendar year; the file review step accepts an optional year override.
 - If Gemini returns only one time or an invalid time range, the event is kept as all-day and flagged for review instead of failing the whole conversion.
 - Files are sent to Gemini for extraction. Avoid uploading documents containing sensitive personal information.

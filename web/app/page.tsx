@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import Link from "next/link";
 import {
+  isPastEventStartDate,
   summarizeEvents,
   validateEvents,
   type CalendarEventInput,
@@ -85,6 +86,7 @@ function hasSupportedType(file: File) {
 export default function Home() {
   const inputRef = useRef<HTMLInputElement>(null);
   const [files, setFiles] = useState<File[]>([]);
+  const [today, setToday] = useState<Date | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [error, setError] = useState("");
   const [isGenerating, setIsGenerating] = useState(false);
@@ -167,6 +169,7 @@ export default function Home() {
   }
 
   async function extractEvents() {
+    setToday(new Date());
     setIsGenerating(true);
     setGenerationStatus(null);
 
@@ -699,7 +702,8 @@ export default function Home() {
                   <p className="mt-1 text-sm leading-6 text-[#4A6889]">
                     Check dates and times against your course materials. Leave
                     both time fields blank for an all-day event. Scroll
-                    horizontally to review each event.
+                    horizontally to review each event. Past start dates are
+                    flagged but do not prevent export.
                   </p>
                 </div>
                 <button
@@ -723,9 +727,19 @@ export default function Home() {
                     className="min-w-0 snap-start rounded-xl border border-[#B3BDCE] bg-[#F3F3F3]/50 p-4 sm:p-5"
                   >
                     <div className="mb-4 flex items-center justify-between gap-3">
-                      <h3 className="truncate text-base font-semibold text-[#003055]">
-                        {event.title || `Event ${index + 1}`}
-                      </h3>
+                      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+                        <h3 className="min-w-0 flex-1 truncate text-base font-semibold text-[#003055]">
+                          {event.title || `Event ${index + 1}`}
+                        </h3>
+                        {today && isPastEventStartDate(event.start_date, today) && (
+                          <span
+                            aria-label="This event's start date is in the past"
+                            className="shrink-0 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-medium text-amber-800"
+                          >
+                            Past date
+                          </span>
+                        )}
+                      </div>
                       <button
                         type="button"
                         onClick={() => {

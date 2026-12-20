@@ -25,6 +25,18 @@ function isIsoDate(value: string) {
   );
 }
 
+export function isPastEventStartDate(startDate: string, today: Date) {
+  if (!isIsoDate(startDate)) return false;
+
+  const todayIsoDate = [
+    today.getFullYear(),
+    String(today.getMonth() + 1).padStart(2, "0"),
+    String(today.getDate()).padStart(2, "0"),
+  ].join("-");
+
+  return startDate < todayIsoDate;
+}
+
 export function summarizeEvents(
   events: CalendarEventInput[],
 ): CalendarEventSummary {
