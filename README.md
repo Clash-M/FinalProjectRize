@@ -22,6 +22,12 @@ CCCN turns course materials into a Google Calendar-compatible CSV using Gemini.
 
 The Python API is a separate service. Its own request validation checks file signatures and limits; the Next.js route applies a stricter per-IP conversion limit before forwarding requests. The Gemini key is only used by the Python service, and the internal token is never exposed to browser code.
 
+## Tests and CI
+
+- Frontend unit tests: `cd web` then `npm test`
+- Backend unit tests: `python -m unittest discover -s backend/tests -p "test_*.py" -v`
+- GitHub Actions runs backend tests, frontend tests, lint, and the frontend build on every push and pull request.
+
 ## Deploy the Python API to Cloud Run
 
 Create a Secret Manager secret named `python-backend-token` using the same random value as `PYTHON_BACKEND_TOKEN` in `.env`. Grant the API service account access to this secret and the existing `gemini-flash-api-key` secret. Build and deploy the API:
