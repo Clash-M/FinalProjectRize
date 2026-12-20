@@ -56,33 +56,38 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     permissions:
       contents: read
-      id-token: write
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
       - name: Authenticate to Google Cloud
         uses: google-github-actions/auth@v3
         with:
-          project_id: ${{ vars.GCP_PROJECT_ID }}
-          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
-          service_account: ${{ vars.GCP_BUILD_SUBMITTER }}
+          project_id: ${{ secrets.GCP_PROJECT_ID }}
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
       - name: Set up Google Cloud CLI
         uses: google-github-actions/setup-gcloud@v3
         with:
-          project_id: ${{ vars.GCP_PROJECT_ID }}
-      - name: Verify GCP project configuration
+          project_id: ${{ secrets.GCP_PROJECT_ID }}
+      - name: Verify GCP deployment configuration
         env:
-          GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+          GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
+          GCP_REGION: ${{ secrets.GCP_REGION }}
         run: |
           if [ -z "$GCP_PROJECT_ID" ]; then
-            echo "::error::Set the GCP_PROJECT_ID repository Actions variable."
+            echo "::error::Set the GCP_PROJECT_ID repository Actions secret."
+            exit 1
+          fi
+          if [ -z "$GCP_REGION" ]; then
+            echo "::error::Set the GCP_REGION repository Actions secret."
             exit 1
           fi
       - name: Build and deploy Python API
         env:
-          GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
-        run: gcloud builds submit . --project="$GCP_PROJECT_ID" --config=./cloudbuild-api.yaml
+          GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
+          GCP_REGION: ${{ secrets.GCP_REGION }}
+        run: gcloud builds submit . --project="$GCP_PROJECT_ID" --region="$GCP_REGION" --substitutions="_REGION=$GCP_REGION" --config=./cloudbuild-api.yaml
       - name: Build and deploy frontend
         env:
-          GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
-        run: gcloud builds submit . --project="$GCP_PROJECT_ID" --config=./cloudbuild-frontend.yaml
+          GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
+          GCP_REGION: ${{ secrets.GCP_REGION }}
+        run: gcloud builds submit . --project="$GCP_PROJECT_ID" --region="$GCP_REGION" --substitutions="_REGION=$GCP_REGION" --config=./cloudbuild-frontend.yaml
