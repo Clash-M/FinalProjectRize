@@ -6,21 +6,33 @@ CCCN turns course materials into a Google Calendar-compatible CSV using Gemini.
 ## Current web app
 - Course Calendar Converter interface with Concordia St. Paul-inspired navy and gold colors, Merriweather Sans body text, and Oswald headings.
 - Upload interface for PDF, PNG, JPG, JPEG, DOCX, and HTML files, including drag-and-drop, multiple selection, duplicate filtering, type checks, a 10 MB per-file limit, a 14 MB total limit, and a five-file limit.
-- A file review step, followed by an editable list of Gemini-extracted events. Users can add, edit, or remove events before downloading the CSV; events with no explicit time are exported as all-day events.
+- A file review step, followed by an editable list of Gemini-extracted events with a live count, earliest/latest dates, and a top-of-page CSV download button. Users can add, edit, or remove events before downloading the CSV; events with no explicit time are exported as all-day events.
+- Events with past start dates are flagged during review but remain editable and exportable.
+- Yearless dates default to the current calendar year; the file review step accepts an optional year override.
+- If Gemini returns only one time or an invalid time range, the event is kept as all-day and flagged for review instead of failing the whole conversion.
 - Files are sent to Gemini for extraction. Avoid uploading documents containing sensitive personal information.
 - Bug report form at `/bug-report` for a summary, optional email, and issue details. Reports are sent to `williamt38@csp.edu` through the Resend API.
 - Bug reports enforce field and request-size limits, include a honeypot, and are limited to five submissions per IP per 15 minutes. Conversion is limited to three requests per IP per hour. These limits are in-memory per server instance; use a shared limiter or Cloud Armor for stronger limits across scaled instances.
 - The page describes the intended Google Calendar workflow: upload the generated CSV to add event dates.
 
-## How to run
-1. Clone the repository: `git clone https://github.com/Clash-M/FinalProjectRize.git`
+## Run locally
+
+Live app: [Course Calendar Converter](https://course-calendar-converter-754210164471.us-central1.run.app/).
+
+Requires Docker Desktop with Docker Compose.
+
+1. Clone the repository and enter it:
+   ```sh
+   git clone https://github.com/Clash-M/FinalProjectRize.git
+   cd FinalProjectRize
+   ```
 2. Copy `.env.example` to `.env`.
-3. Set `GEMINI_API_KEY`, `RESEND_API_KEY`, and `RESEND_FROM_EMAIL` in `.env`. The Resend sender must be verified in the same Resend account as its API key.
-4. Generate a long random `PYTHON_BACKEND_TOKEN` (for example, with `python -c "import secrets; print(secrets.token_urlsafe(32))"`) and put it in `.env`; the Next.js proxy and Python API use the same value. Set `PYTHON_API_URL=http://127.0.0.1:8000` for local development.
-5. Run both services with Docker Compose: `docker compose up --build`
+3. Set `GEMINI_API_KEY` in `.env`. Generate a random `PYTHON_BACKEND_TOKEN` with `python -c "import secrets; print(secrets.token_urlsafe(32))"` and set it in `.env`.
+4. To enable bug-report emails, also set `RESEND_API_KEY` and `RESEND_FROM_EMAIL`. The sender address must be verified in the same Resend account as the API key.
+5. Start the app: `docker compose up --build`
 6. Open [http://localhost:3000](http://localhost:3000).
 
-The Python API is a separate service. Its own request validation checks file signatures and limits; the Next.js route applies a stricter per-IP conversion limit before forwarding requests. The Gemini key is only used by the Python service, and the internal token is never exposed to browser code.
+Compose starts both the frontend and Python API and configures their internal connection automatically. Stop the app with `Ctrl+C`; run `docker compose down` to remove its containers.
 
 ## Tests and CI
 

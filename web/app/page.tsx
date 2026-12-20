@@ -3,6 +3,8 @@
 import { useRef, useState } from "react";
 import Link from "next/link";
 import {
+  isPastEventStartDate,
+  summarizeEvents,
   validateEvents,
   type CalendarEventInput,
 } from "@/lib/calendar-validation";
@@ -56,6 +58,15 @@ function formatSize(bytes: number) {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+function formatSummaryDate(value: string) {
+  return new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(`${value}T00:00:00Z`));
+}
+
 function fileExtension(name: string) {
   return name.split(".").pop()?.toLowerCase() ?? "";
 }
@@ -75,16 +86,25 @@ function hasSupportedType(file: File) {
 export default function Home() {
   const inputRef = useRef<HTMLInputElement>(null);
   const [files, setFiles] = useState<File[]>([]);
+  const [today, setToday] = useState<Date | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [error, setError] = useState("");
   const [isGenerating, setIsGenerating] = useState(false);
+  const [courseYear, setCourseYear] = useState("");
   const [generationStatus, setGenerationStatus] = useState<{
-    type: "success" | "error";
+    type: "success" | "error" | "warning";
     message: string;
   } | null>(null);
   const [extractedEvents, setExtractedEvents] = useState<EditableCalendarEvent[]>([]);
   const [isExporting, setIsExporting] = useState(false);
   const [step, setStep] = useState<"upload" | "review" | "events">("upload");
+  const eventSummary = summarizeEvents(extractedEvents);
+  const earliestDateLabel = eventSummary.earliestDate
+    ? formatSummaryDate(eventSummary.earliestDate)
+    : "No valid dates";
+  const latestDateLabel = eventSummary.latestDate
+    ? formatSummaryDate(eventSummary.latestDate)
+    : "No valid dates";
 
   function addFiles(incoming: FileList | File[]) {
     const selected = Array.from(incoming);
@@ -149,11 +169,13 @@ export default function Home() {
   }
 
   async function extractEvents() {
+    setToday(new Date());
     setIsGenerating(true);
     setGenerationStatus(null);
 
     const formData = new FormData();
     files.forEach((file) => formData.append("files", file, file.name));
+    if (courseYear) formData.append("course_year", courseYear);
 
     try {
       const response = await fetch("/api/convert", {
@@ -197,12 +219,22 @@ export default function Home() {
         return;
       }
 
+      const warnings =
+        "warnings" in payload &&
+        Array.isArray(payload.warnings) &&
+        payload.warnings.every((warning) => typeof warning === "string")
+          ? payload.warnings
+          : [];
+
       setExtractedEvents(
         payload.events.map((event, index) => ({
           id: `${Date.now()}-${index}`,
           ...event,
         })),
       );
+      if (warnings.length > 0) {
+        setGenerationStatus({ type: "warning", message: warnings.join(" ") });
+      }
       setStep("events");
     } catch {
       setGenerationStatus({
@@ -528,11 +560,41 @@ export default function Home() {
                 </p>
               </div>
 
+              <div className="mt-5">
+                <label
+                  htmlFor="course-year"
+                  className="block text-sm font-medium text-[#003055]"
+                >
+                  Calendar year for dates that omit it{" "}
+                  <span className="font-normal text-[#7A8FAA]">(optional)</span>
+                </label>
+                <input
+                  id="course-year"
+                  type="number"
+                  min={1900}
+                  max={2100}
+                  step={1}
+                  value={courseYear}
+                  onChange={(event) => setCourseYear(event.target.value)}
+                  aria-describedby="course-year-help"
+                  className="mt-1.5 w-full max-w-xs rounded-lg border border-[#B3BDCE] bg-white px-3 py-2.5 outline-none focus:border-[#003055] focus:ring-2 focus:ring-[#EFCC7D]"
+                />
+                <p
+                  id="course-year-help"
+                  className="mt-1.5 text-xs leading-5 text-[#7A8FAA]"
+                >
+                  Yearless dates default to the current year. Enter a different
+                  year to override that default.
+                </p>
+              </div>
+
               {generationStatus && (
                 <p
                   className={`mt-4 text-sm ${
                     generationStatus.type === "success"
                       ? "text-green-700"
+                      : generationStatus.type === "warning"
+                        ? "text-amber-700"
                       : "text-red-700"
                   }`}
                   role={
@@ -573,11 +635,63 @@ export default function Home() {
                 Review extracted events
               </h1>
               <p className="mx-auto mt-4 max-w-xl text-base leading-7 text-[#4A6889] sm:text-lg">
-                Gemini found {extractedEvents.length}{" "}
-                {extractedEvents.length === 1 ? "event" : "events"}. Review
-                every detail and edit anything that looks off before exporting.
+                Review the extracted event details and edit anything that looks
+                off before exporting.
               </p>
             </section>
+
+            <section
+              aria-label="Event summary"
+              className="mx-auto mt-6 grid max-w-5xl gap-3 sm:grid-cols-2 lg:grid-cols-4"
+            >
+              <div className="rounded-2xl border border-[#B3BDCE]/80 bg-white p-5 shadow-sm">
+                <h2 className="text-sm font-medium text-[#4A6889]">
+                  Total events
+                </h2>
+                <p className="mt-1 text-3xl font-semibold text-[#003055]">
+                  {eventSummary.eventCount}
+                </p>
+              </div>
+              <div className="rounded-2xl border border-[#B3BDCE]/80 bg-white p-5 shadow-sm">
+                <h2 className="text-sm font-medium text-[#4A6889]">
+                  Earliest date
+                </h2>
+                <p className="mt-1 text-xl font-semibold text-[#003055]">
+                  {earliestDateLabel}
+                </p>
+              </div>
+              <div className="rounded-2xl border border-[#B3BDCE]/80 bg-white p-5 shadow-sm">
+                <h2 className="text-sm font-medium text-[#4A6889]">
+                  Latest date
+                </h2>
+                <p className="mt-1 text-xl font-semibold text-[#003055]">
+                  {latestDateLabel}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={exportCsv}
+                disabled={isExporting || extractedEvents.length === 0}
+                className="rounded-lg bg-[#003055] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#1A496D] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#EFCC7D] disabled:cursor-not-allowed disabled:bg-[#B3BDCE]"
+              >
+                {isExporting ? "Preparing CSV..." : "Download edited CSV"}
+              </button>
+            </section>
+
+            {generationStatus && (
+              <p
+                className={`mx-auto mt-4 max-w-5xl text-sm ${
+                  generationStatus.type === "success"
+                    ? "text-green-700"
+                    : generationStatus.type === "warning"
+                      ? "text-amber-700"
+                      : "text-red-700"
+                }`}
+                role={generationStatus.type === "error" ? "alert" : "status"}
+              >
+                {generationStatus.message}
+              </p>
+            )}
 
             <section className="mx-auto mt-8 max-w-5xl rounded-2xl border border-[#B3BDCE]/80 bg-white p-4 shadow-[0_20px_60px_-35px_rgba(0,48,85,0.28)] sm:mt-12 sm:p-7">
               <div className="flex flex-col gap-3 border-b border-[#E1E8EC] pb-5 sm:flex-row sm:items-center sm:justify-between">
@@ -587,7 +701,9 @@ export default function Home() {
                   </h2>
                   <p className="mt-1 text-sm leading-6 text-[#4A6889]">
                     Check dates and times against your course materials. Leave
-                    both time fields blank for an all-day event.
+                    both time fields blank for an all-day event. Scroll
+                    horizontally to review each event. Past start dates are
+                    flagged but do not prevent export.
                   </p>
                 </div>
                 <button
@@ -600,16 +716,30 @@ export default function Home() {
                 </button>
               </div>
 
-              <div className="mt-5 space-y-4">
+              <div
+                aria-label="Editable event cards; scroll horizontally to review all events"
+                className="mt-5 grid auto-cols-[85%] grid-flow-col snap-x snap-mandatory gap-4 overflow-x-auto overscroll-x-contain pb-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#EFCC7D] sm:auto-cols-[calc(50%_-_0.5rem)]"
+                tabIndex={0}
+              >
                 {extractedEvents.map((event, index) => (
                   <article
                     key={event.id}
-                    className="rounded-xl border border-[#B3BDCE] bg-[#F3F3F3]/50 p-4 sm:p-5"
+                    className="min-w-0 snap-start rounded-xl border border-[#B3BDCE] bg-[#F3F3F3]/50 p-4 sm:p-5"
                   >
                     <div className="mb-4 flex items-center justify-between gap-3">
-                      <h3 className="truncate text-base font-semibold text-[#003055]">
-                        {event.title || `Event ${index + 1}`}
-                      </h3>
+                      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+                        <h3 className="min-w-0 flex-1 truncate text-base font-semibold text-[#003055]">
+                          {event.title || `Event ${index + 1}`}
+                        </h3>
+                        {today && isPastEventStartDate(event.start_date, today) && (
+                          <span
+                            aria-label="This event's start date is in the past"
+                            className="shrink-0 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-medium text-amber-800"
+                          >
+                            Past date
+                          </span>
+                        )}
+                      </div>
                       <button
                         type="button"
                         onClick={() => {
@@ -625,8 +755,8 @@ export default function Home() {
                       </button>
                     </div>
 
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      <label className="text-sm font-medium text-[#003055] sm:col-span-2">
+                    <div className="grid gap-4 lg:grid-cols-2">
+                      <label className="text-sm font-medium text-[#003055] lg:col-span-2">
                         Event title
                         <input
                           type="text"
@@ -726,7 +856,7 @@ export default function Home() {
                           className="mt-1.5 w-full rounded-lg border border-[#B3BDCE] bg-white px-3 py-2.5 font-normal outline-none focus:border-[#003055] focus:ring-2 focus:ring-[#EFCC7D]"
                         />
                       </label>
-                      <label className="text-sm font-medium text-[#003055] sm:col-span-2">
+                      <label className="text-sm font-medium text-[#003055] lg:col-span-2">
                         Description{" "}
                         <span className="font-normal text-[#7A8FAA]">
                           (optional)
@@ -749,21 +879,6 @@ export default function Home() {
                   </article>
                 ))}
               </div>
-
-              {generationStatus && (
-                <p
-                  className={`mt-4 text-sm ${
-                    generationStatus.type === "success"
-                      ? "text-green-700"
-                      : "text-red-700"
-                  }`}
-                  role={
-                    generationStatus.type === "error" ? "alert" : "status"
-                  }
-                >
-                  {generationStatus.message}
-                </p>
-              )}
 
               <div className="mt-6 flex flex-col-reverse gap-3 border-t border-[#E1E8EC] pt-5 sm:flex-row sm:justify-between">
                 <button
